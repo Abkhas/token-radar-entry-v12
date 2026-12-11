@@ -1,0 +1,278 @@
+// Token Radar v35-c — the criteria-first build.
+//
+// Reads the sealed DeFiLlama snapshot (2026-11-14), fits the cap curve (TVL and a category offset,
+// nothing else), fits the odds stage (eleven terms, the category block inside it), measures both on
+// held-out rows, admits the 198-row board, and writes /output/board.json plus the compact data.js
+// the static dashboard reads. Last it writes /output/dossier.json with the vendored make.fun
+// library, so the judge reads the same bytes this program produced.
+//
+//   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts --input token-radar-01-kit/input/snapshot.json
+//
+// Standard library only, no network, no browser. Every number the page shows is computed here from
+// the snapshot and shipped in data.js; the page then re-runs the arithmetic on the shipped digits.
+
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { buildBoard, boardChecks, rankBands, checksumOf, ledgerHash } from './lib/board.ts';
+import { admit } from './lib/board.ts';
+import { fitValue, termTests, valueLOO, VALUE_KAPPA, VALUE_DELTA } from './lib/value.ts';
+import {
+  catShifts, compare, design, eraSplit, fitAll, hasToken, overlap, pickLambda, score, BASE_TERMS,
+} from './lib/odds.ts';
+import type { Snap } from './lib/spec.ts';
+import { CHAIN_GAS, DROP_SHARE, GAS_TX, MAX_POSITIONS, MIN, RESERVE_USD, STEP_TPL, TBILL, TICKET_USD, TX, carryFor } from './lib/farm.ts';
+import { buildDossier } from './vendor/makefun-board.ts';
+
+const here = fileURLToPath(new URL('.', import.meta.url));
+const TEXT_MAX_BYTES = 65_536;
+const SCREENSHOT_CAPS = { max: 4, max_bytes: 524_288 };
+const IMAGE_NAME = /^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$/;
+
+function arg(name: string, fallback: string): string {
+  const at = process.argv.indexOf(`--${name}`);
+  if (at >= 0 && at + 1 < process.argv.length) return process.argv[at + 1]!;
+  const eq = process.argv.find((a) => a.startsWith(`--${name}=`));
+  return eq === undefined ? fallback : eq.slice(name.length + 3);
+}
+
+const t0 = Date.now();
+const inputArg = arg('input', '/input');
+const inputFile = inputArg.endsWith('.json') ? inputArg : join(inputArg, 'snapshot.json');
+if (!existsSync(inputFile)) {
+  process.stderr.write(`token radar: no snapshot at ${inputFile}: pass --input <snapshot.json|directory>\n`);
+  process.exit(2);
+}
+const out = arg('output', process.env.MAKEFUN_OUTPUT_DIR ?? '/output');
+const s = JSON.parse(readFileSync(inputFile, 'utf8')) as Snap;
+
+// ---------------------------------------------------------------- the cap curve
+const fit = fitValue(s);
+const blocks = termTests(s, fit);
+const loo = valueLOO(s);
+
+// ---------------------------------------------------------------- the odds stage
+const d = design(s);
+const { lambda, curve } = pickLambda(s, d);
+const cmp = compare(s, d, lambda);
+const era = eraSplit(s, d, lambda);
+const full = fitAll(s, d, lambda);
+const shifts = catShifts(s, d, full.base, full.prior);
+
+const adm = admit(s);
+const rows = buildBoard(s, fit, (slug) => {
+  const i = d.rows.findIndex((p) => p.slug === slug);
+  return score(full.prior, d.F, i);
+});
+const problems = boardChecks(s, rows, adm, fit);
+if (problems.length > 0) {
+  for (const p of problems) process.stderr.write(`token radar: board check: ${p}\n`);
+  process.exit(1);
+}
+
+// The page rebuilds the odds from the published digits: intercept plus one contribution per term,
+// each contribution rounded to four decimals here and summed in the same order there.
+const contribOf = (i: number): number[] =>
+  full.prior.idx.map((j, k) => Number((full.prior.coef[k + 1] * d.F[i][j]).toFixed(4)));
+const zOf = (i: number): number =>
+  Number((full.prior.coef[0] + contribOf(i).reduce((a, b) => a + b, 0)).toFixed(4));
+
+const bands = rankBands(rows);
+const rowOf = new Map(rows.map((r) => [r.slug, r]));
+const listedOnBoard = rows.filter((r) => hasToken(s.protocols.find((p) => p.slug === r.slug)!)).length;
+
+const output = rows.map((r) => ({
+  rank: r.rank,
+  slug: r.slug,
+  name: r.name,
+  category: r.category,
+  chains: r.chains,
+  tvl_usd: r.tvl_usd,
+  change_7d: r.change_7d,
+  badge: r.badge,
+  value_usd: r.value_usd,
+  launch_odds: r.odds,
+  implied_value_usd: r.implied_value_usd,
+  rank_p10: bands.get(r.slug)![0],
+  rank_p90: bands.get(r.slug)![1],
+  age_days: r.age_days,
+  farm: r.farm,
+  farm_steps: r.steps.map((st) => `${st.n}. ${st.text} Gas $${st.gas.toFixed(2)}, hands-on ${st.minutes} min.`),
+}));
+
+const tiers = rows.reduce<Record<string, number>>((m, r) => {
+  m[r.farm.tier] = (m[r.farm.tier] ?? 0) + 1;
+  return m;
+}, {});
+const strict = rows.filter((r) => r.farm.strict).length;
+
+// The seven terms the entry tests, and where each one stands after the splits. A term ships only
+// when its mean delta is past the noise floor and it wins at least 60% of the 300 splits.
+type Verdict = 'kept' | 'rejected';
+const oddsTerm = (name: string) => cmp.terms.find((t) => t.term === name)!;
+const valueTerm = (name: string) => blocks.find((b) => b.name === name)!;
+const d4 = (x: number): string => `${x <= 0 ? '' : '+'}${x.toFixed(4)}`;
+const terms: { term: string; stage: string; verdict: Verdict; note: string }[] = [
+  { term: 'ln TVL', stage: 'cap curve + odds', verdict: 'kept', note: `b ${fit.b} in the cap curve; ${d4(oddsTerm('ln_tvl').d_brier)} Brier, ${oddsTerm('ln_tvl').wins}/${cmp.runs} at the odds stage` },
+  { term: 'category offset', stage: 'cap curve', verdict: 'kept', note: `${fit.offsets.length} categories with four or more dated rows` },
+  { term: 'category prior', stage: 'odds stage', verdict: oddsTerm('cat_prior').verdict, note: `${d4(oddsTerm('cat_prior').d_brier)} Brier, ${d4(oddsTerm('cat_prior').d_auc)} AUC, ${oddsTerm('cat_prior').wins}/${cmp.runs} splits` },
+  { term: 'ln age', stage: 'odds stage', verdict: oddsTerm('ln_age').verdict, note: `${d4(oddsTerm('ln_age').d_brier)} Brier, ${oddsTerm('ln_age').wins}/${cmp.runs}; the cap curve rejects it at x${valueTerm('ln age').walk_miss}` },
+  { term: 'chain count', stage: 'odds stage', verdict: oddsTerm('ln_chains').verdict, note: `${d4(oddsTerm('ln_chains').d_brier)} Brier, ${oddsTerm('ln_chains').wins}/${cmp.runs}; the cap curve rejects it at x${valueTerm('chain count').walk_miss}` },
+  { term: '7-day growth', stage: 'odds stage only', verdict: oddsTerm('growth').verdict, note: `${d4(oddsTerm('growth').d_brier)} Brier but ${oddsTerm('growth').wins}/${cmp.runs} splits: noise` },
+  { term: 'placebo', stage: 'control', verdict: 'rejected', note: `${d4(cmp.placebo.brier - cmp.base.brier)} Brier, inside the ${cmp.floor.toFixed(4)} floor` },
+];
+const kept = terms.filter((t) => t.verdict === 'kept').length;
+
+// The cap-curve table: exactly the three terms the research refuted for the value multiple.
+const valueTable = ['7-day growth', 'ln age', 'chain count'].map((name) => {
+  const b = valueTerm(name);
+  return [name, b.walk_miss, b.delta_walk, b.delta_two, b.verdict] as [string, number, number, number, Verdict];
+});
+
+const oddsRows = rows.map((r) => ({
+  slug: r.slug,
+  base: Number(score(full.base, d.F, d.rows.findIndex((p) => p.slug === r.slug)).toFixed(6)),
+  prior: r.odds,
+}));
+const top40 = overlap(oddsRows, 40);
+
+// ---------------------------------------------------------------- the compact page data
+const badgeCode: Record<string, number> = { WATCH: 0, 'OFF-LIST': 1, EARLY: 2 };
+const peerRows = loo.map((p) => [p.slug, p.name, p.tvl, p.actual, p.pred]);
+
+const rowData = rows.map((r) => {
+  const i = d.rows.findIndex((p) => p.slug === r.slug);
+  const p = d.rows[i];
+  const age = r.age_days;
+  return [
+    r.slug, r.name, r.category, r.chains[0] ?? 'Base', r.tvl_usd,
+    r.change_7d === null ? null : r.change_7d, age, badgeCode[r.badge],
+    r.value_usd, r.odds, r.implied_value_usd, bands.get(r.slug)![0], bands.get(r.slug)![1],
+    p.mcap_usd !== null ? Math.round(p.mcap_usd) : null,
+    Number(Math.log(r.tvl_usd + 1).toFixed(4)),
+    contribOf(i),
+    Number(score(full.base, d.F, i).toFixed(6)),
+    zOf(i),
+    r.rank,
+    r.farm,
+  ];
+});
+
+const dashBytes = (): number => {
+  const dir = join(here, 'dashboard');
+  let total = 0;
+  for (const name of readdirSync(dir)) {
+    const path = join(dir, name);
+    if (statSync(path).isFile()) total += statSync(path).size;
+  }
+  return total;
+};
+
+const data = {
+  v: 35,
+  tag: 'criteria-first',
+  as_of: s.as_of,
+  source: s.source,
+  floor: s.floor_usd,
+  counts: {
+    ledger: s.protocols.length,
+    ranked: rows.length,
+    watch: adm.watch,
+    off: adm.offList,
+    early: adm.early,
+    live: adm.live,
+    aside: adm.setAside,
+    listed: listedOnBoard,
+    pre: rows.length - listedOnBoard,
+  },
+  tiers: { farm: tiers.farm ?? 0, marginal: tiers.marginal ?? 0, skip: tiers.skip ?? 0, strict },
+  checks: { sum: checksumOf(rows), ledger: ledgerHash(s, adm) },
+  value: {
+    a: fit.a, b: fit.b, n: fit.n, sd: fit.residual_sd, rmse: fit.rmse, male: fit.male,
+    two: fit.two_fold_rmse, walk_miss: fit.walk_miss, walk_rmse: fit.walk_rmse,
+    kappa: VALUE_KAPPA, delta: VALUE_DELTA, priced: fit.priced, undated: fit.undated,
+    offsets: fit.offsets.map((o) => [o.category, o.offset, o.n]),
+    excluded: fit.excluded.map((o) => [o.category, o.offset, o.n]),
+    blocks: blocks.map((b) => [b.name, b.coef, b.two_fold_rmse, b.walk_miss, b.delta_walk, b.verdict]),
+  },
+  odds: {
+    lambda, curve, terms: BASE_TERMS as unknown as string[], cols: d.names, cats: d.cats,
+    intercept: full.prior.coef[0], coef: full.prior.coef.slice(1),
+    base_intercept: full.base.coef[0], base_coef: full.base.coef.slice(1),
+    cmp, era, shifts, overlap: top40,
+    n: d.rows.length, pos: d.y.reduce((a, b) => a + b, 0),
+  },
+  terms,
+  valueTable,
+  kept,
+  farm: {
+    ticket: TICKET_USD, max: MAX_POSITIONS, reserve: RESERVE_USD, drop: DROP_SHARE,
+    tbill: TBILL, tx: TX, min: MIN, gas_tx: GAS_TX, gas: CHAIN_GAS,
+    carry30: carryFor(30), carry45: carryFor(45), carry60: carryFor(60),
+  },
+  tpl: STEP_TPL,
+  peers: peerRows,
+  text_bytes: dashBytes(),
+  rows: rowData,
+};
+
+mkdirSync(out, { recursive: true });
+writeFileSync(join(out, 'board.json'), `${JSON.stringify({ as_of: s.as_of, source: s.source, rows: output })}\n`);
+
+function copyFiles(from: string, to: string): string[] {
+  if (!existsSync(from)) return [];
+  mkdirSync(to, { recursive: true });
+  const copied: string[] = [];
+  for (const name of readdirSync(from)) {
+    if (name.startsWith('.')) continue;
+    const path = join(from, name);
+    if (!statSync(path).isFile()) continue;
+    copyFileSync(path, join(to, name));
+    copied.push(name);
+  }
+  return copied;
+}
+
+const dash = copyFiles(join(here, 'dashboard'), join(out, 'dashboard'));
+const shots = copyFiles(join(here, 'screenshots'), join(out, 'screenshots'));
+if (shots.length < 3) {
+  process.stderr.write(`token radar: screenshots/ holds ${shots.length} image(s): hand in 3\n`);
+  process.exit(1);
+}
+for (const name of shots) {
+  if (!IMAGE_NAME.test(name)) {
+    process.stderr.write(`token radar: screenshots/${name}: a name is letters, digits and . _ -, 1 to 128 characters\n`);
+    process.exit(1);
+  }
+  if (statSync(join(out, 'screenshots', name)).size > SCREENSHOT_CAPS.max_bytes) {
+    process.stderr.write(`token radar: screenshots/${name} is over ${SCREENSHOT_CAPS.max_bytes} bytes\n`);
+    process.exit(1);
+  }
+}
+writeFileSync(
+  join(out, 'data.js'),
+  `// Written by main.ts. Every value here was computed from the snapshot; app.js re-runs the\n// arithmetic on these digits and prints what it gets.\nwindow.RADAR = ${JSON.stringify(data)};\n`,
+);
+
+// The dossier reads dashboard/ and screenshots/ only, so its size is known before data.js is final.
+const dossier = buildDossier(out, { text_max_bytes: TEXT_MAX_BYTES, screenshots: SCREENSHOT_CAPS, dashboard: { max_files: 400, max_bytes: 4_194_304 } });
+writeFileSync(join(out, 'dossier.json'), dossier);
+
+const sizeOf = (p: string): number => statSync(p).size;
+const mm = (n: number): string => `${(n / 1e6).toFixed(2)}M`;
+process.stdout.write(
+  `token radar v35-c: ${s.protocols.length} protocols, ${s.watchlist.length} watched, ${rows.length} ranked ` +
+    `(${adm.live} live, ${adm.setAside} set aside, ${listedOnBoard} ranked rows already listed) — ` +
+    `${tiers.farm ?? 0} farm, ${tiers.marginal ?? 0} marginal, ${tiers.skip ?? 0} skip, ${strict} strict\n` +
+  `token radar: cap curve a=${fit.a} b=${fit.b} n=${fit.n} two-fold ${fit.two_fold_rmse} walk_miss x${fit.walk_miss} ` +
+    `(${blocks.map((b) => b.name + ' ' + b.verdict).join(', ')})\n` +
+  `token radar: odds lambda ${lambda} (${curve.map(([l, v]) => l + ':' + v).join(' ')}); ` +
+    `base Brier ${cmp.base.brier} AUC ${cmp.base.auc} -> prior ${cmp.prior.brier} AUC ${cmp.prior.auc} ` +
+    `(delta ${cmp.delta_brier} +- ${cmp.se}, ${cmp.wins}/${cmp.runs} splits, floor ${cmp.floor}); ` +
+    `placebo ${cmp.placebo.brier}; era ${era.auc} vs ${era.prior_auc} on ${era.test_n}\n` +
+  `token radar: terms ${kept}/7 kept; top-40 overlap ${top40.overlap}/40, ${top40.moved} of ${top40.total} ranks move; ` +
+    `CEX mean P shift ${shifts[0] ? shifts[0].shift : 0}\n` +
+  `token radar: wrote board.json ${sizeOf(join(out, 'board.json'))} B, data.js ${sizeOf(join(out, 'data.js'))} B, ` +
+    `dashboard (${dash.length} files, ${dashBytes()} B), screenshots (${shots.length}, ${shots.map((n) => sizeOf(join(out, 'screenshots', n))).join('/')} B), ` +
+    `dossier.json ${dossier.length} B (${mm(dossier.length)}) in ${((Date.now() - t0) / 1000).toFixed(1)}s\n`,
+);
