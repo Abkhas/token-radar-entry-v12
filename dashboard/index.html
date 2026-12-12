@@ -13,8 +13,7 @@
 <div class="brandtext">
 <h1>Token Radar <span class="tag">criteria-first</span></h1>
 <p class="sub">Every pre-token project the board keeps, ranked by the value its TVL could
-support times the odds that a token exists — and every one of those numbers written out so it can be
-re-run on this page.</p>
+support times the odds a token exists — every number written out so it can be re-run on this page.</p>
 </div>
 </div>
 <dl class="meta">
@@ -29,18 +28,15 @@ re-run on this page.</p>
 <h2>One line decides a rank</h2>
 <p class="covertext">The cap curve says what a project of this TVL, in this category, is worth once a
 token exists. The odds stage says how likely that token is, from the snapshot's own figures: TVL, 7-day
-growth and how long the project has run with no token, beside chain count and the category block.
-Multiply, and sort. Nothing else enters a rank — not momentum, not a narrative, not a farm yield, and
-no protocol name: the only names in the model are category labels, each entering through a fitted
-offset. Tokens that already trade are set aside on their own tab; the board ranks only those still to
-come.</p>
+growth and years without a token, beside chain count and the category block. Multiply, and sort.
+Nothing else enters a rank: no momentum, narrative, farm yield or protocol name, only category labels
+through fitted offsets. Tokens that already trade are set aside on their own tab.</p>
 </div>
 <table class="covergrid" id="cover-grid"><tbody></tbody></table>
 <p class="boundary"><b>Boundary:</b> the category block enters the odds stage <em>only</em>. The cap curve
-prices ln TVL and a category offset, nothing else — measured on held-out rows, <span id="boundary-why">adding
-the clock and 7-day growth does not lower its error</span>. Both are fitted terms of the odds stage instead,
-where the clock is years without a token on a log scale. A category label enters both stages as a fitted
-term: an offset on the multiple and a block on the odds. It is never a filter.</p>
+prices ln TVL and a category offset, nothing else: on held-out rows <span id="boundary-why">the clock and
+7-day growth do not lower its error</span>. Both are fitted at the odds stage instead, the clock as log years
+without a token. A category label is a fitted term in both stages, never a filter.</p>
 </section>
 <section class="tiles" id="tiles" aria-label="Headline figures"></section>
 <section class="acc" aria-label="Accounting">
@@ -54,16 +50,25 @@ term: an offset on the multiple and a block on the odds. It is never a filter.</
 <h2>The board <span class="dim" id="boardcount"></span></h2>
 <div class="tools">
 <label class="search"><input id="q" type="search" placeholder="filter by name, category or chain" autocomplete="off" spellcheck="false"></label>
+<div class="tabs" id="tabs"></div>
 <div class="chips" id="chips"></div>
-<button class="xbtn" id="x-csv" title="download the rows as filtered and sorted">CSV</button>
-<button class="xbtn" id="x-json" title="download the rows as filtered and sorted">JSON</button>
+<button class="xbtn" id="x-csv" title="download the rows as shown">CSV</button>
+<button class="xbtn" id="x-json" title="download the rows as shown">JSON</button>
 </div>
+</div>
+<div class="rbar" id="rbar">
+<span class="rl">reprice</span>
+<label>ticket <select id="rp-t" title="plan cap per row"></select></label>
+<label>drop <select id="rp-d" title="drop share on the exposure"></select></label>
+<label>weeks <select id="rp-w" title="hold: each row's own, or one for all"></select></label>
+<button class="xbtn" id="rp-sort" title="sort the board by the repriced net per hour">sort $/h</button>
+<span class="rsum" id="rp-sum"></span>
 </div>
 <p class="fstate" id="fstate"></p>
 <table class="board" id="board-table">
-<colgroup><col style="width:44px"><col><col style="width:92px"><col style="width:58px"><col style="width:56px"><col style="width:84px"><col style="width:96px"><col style="width:110px"><col style="width:62px"></colgroup>
+<colgroup><col style="width:38px"><col><col style="width:80px"><col style="width:54px"><col style="width:46px"><col style="width:72px"><col style="width:78px"><col style="width:92px"><col style="width:140px"></colgroup>
 <thead><tr>
-<th class="r" data-k="rank">#</th>
+<th class="n" data-k="rank">#</th>
 <th data-k="name">Project</th>
 <th class="n" data-k="tvl">TVL</th>
 <th class="n" data-k="chg" title="7-day TVL change">7d</th>
@@ -71,7 +76,7 @@ term: an offset on the multiple and a block on the odds. It is never a filter.</
 <th class="n" data-k="worth" title="worth(TVL, category)">worth</th>
 <th class="n" data-k="odds" title="odds a token exists">odds</th>
 <th class="n" data-k="imp">implied value</th>
-<th class="n" data-k="farm">farm</th>
+<th class="n" data-k="farm" title="net, net per hour, hold, ticket · drop share; sorts by the repriced net">farm</th>
 </tr></thead>
 <tbody id="rows"></tbody>
 </table>
@@ -80,7 +85,7 @@ term: an offset on the multiple and a block on the odds. It is never a filter.</
 </section>
 <aside class="evidence" aria-label="Evidence">
 <h2>The evidence</h2>
-<p class="ev-lead">Seven terms, five clear the bar. Each one was tested on its own across 300 seeded
+<p class="ev-lead">Seven terms, five clear the bar. Each was tested alone across 300 seeded
 70/30 splits of the <span id="oddsn">0</span> protocols with a token — the same splits, so the columns compare.</p>
 <div class="kpi-row" id="kpi-row"></div>
 <div class="held" id="held-aside"></div>
@@ -89,8 +94,7 @@ term: an offset on the multiple and a block on the odds. It is never a filter.</
 <p class="note" id="odds-note"></p>
 <h3>Cap curve <span class="dim">the multiple, tested</span></h3>
 <table class="tbl" id="tbl-value"><thead><tr><th>term</th><th class="n">walk_miss</th><th class="n">delta_walk</th><th>in the curve</th></tr></thead><tbody></tbody></table>
-<p class="note">Tested, not used here; they price the odds stage and the farm timing, not the cap.
-<span id="value-note"></span></p>
+<p class="note"><span id="value-note"></span></p>
 <h3>Where the prior moves money</h3>
 <table class="tbl" id="tbl-shift"><thead><tr><th>category</th><th class="n">n</th><th class="n">pre-token odds</th><th class="n">shift</th></tr></thead><tbody></tbody></table>
 <p class="note" id="shift-note"></p>
