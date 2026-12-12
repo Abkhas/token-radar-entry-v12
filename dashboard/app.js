@@ -53,7 +53,7 @@ const imp = Math.round(w * o);
 w !== r[C.worth] && check.worth++;
 o !== r[C.odds] && check.odds++;
 imp !== r[C.imp] && check.implied++;
-Math.abs(zOf(r) - r[C.z]) > 5.1e-5 && check.item++;
+Number(zOf(r).toFixed(4)) !== r[C.z] && check.item++;
 check.sum += imp;
 check.shipped += r[C.imp];
 }
@@ -87,7 +87,7 @@ const t = [
 { k: 'ranked', v: String(c.ranked), s: `of ${c.ledger} protocols · ${c.watch} watched, ${c.off} above the floor, ${c.early} below` },
 { k: 'cap curve', v: `×${P.walk_miss}`, s: `walk-forward miss, ${P.n} rows priced and dated`, cls: 'warn' },
 { k: 'odds stage', v: e.prior.brier.toFixed(4), s: `Brier vs ${e.base.brier.toFixed(4)} without the prior · AUC ${e.prior.auc.toFixed(3)}`, cls: 'good' },
-{ k: 'terms kept', v: `${D.kept} of 7`, s: 'a term ships only if it clears the noise floor and wins 60% of splits' },
+{ k: 'terms kept', v: `${D.splitKept} of ${D.terms.filter((x) => x.basis === 'split').length} tested`, s: `bar above · +2 by construction · LOO ${D.held.loo.filter((x) => x.verdict === 'kept').length} of ${D.held.loo.length}` },
 { k: 're-rank', v: `${ov.moved}/${ov.total}`, s: `ranks move when the prior is removed · top ${ov.top} keeps ${ov.overlap}` },
 { k: 'farm', v: String(D.tiers.farm), s: `${D.tiers.marginal} marginal, ${D.tiers.skip} skip · ${D.tiers.strict} clear twice the carry`, cls: 'good' },
 ];
@@ -142,21 +142,21 @@ for (const t of e.terms) {
 const tr = el('tr');
 tr.append(el('td', '', LABEL[t.term] ?? t.term), el('td', 'n', p4(t.d_brier)), el('td', 'n', p4(t.d_auc)),
 el('td', 'n', `${t.wins}/${t.runs}`),
-el('td', 'v ' + (t.verdict === 'kept' ? 'v-kept' : 'v-out'), t.verdict === 'kept' ? 'ships' : 'below bar'));
+el('td', 'v ' + (t.verdict === 'kept' ? 'v-kept' : 'v-out'), t.verdict === 'kept' ? 'ships' : 'rejected'));
 tb.append(tr);
 }
 const cat = e.terms.find((t) => t.term === 'cat_prior');
 $('odds-note').textContent =
-`A term ships when its mean delta clears the ${e.floor.toFixed(4)} noise floor and it wins 60% of the splits; ` +
+`A term ships when its mean delta clears the ${e.floor.toFixed(4)} noise floor and it wins 60% of the splits, the same rule in both tables below; ` +
 `the sham column lands at ${e.placebo.brier.toFixed(4)} against a ${e.base.brier.toFixed(4)} base, inside the floor. ` +
 `The rule is applied to the one block this entry adds: the category block ships at ${p4(cat.d_brier)} Brier and ` +
 `${cat.wins}/${e.runs} splits. The six population terms are in the design by construction, not by that test: ` +
-`7-day growth is the weakest of them (${p4(growth.d_brier)} Brier, ${growth.wins}/${e.runs} splits), so it is read ` +
-`at the odds stage only, and the cap curve prices TVL only (walk miss ×${P.walk_miss} without it). The calendar cuts are in the held-out block below.`;
+`7-day growth is the weakest of them (${p4(growth.d_brier)} Brier, ${growth.wins}/${e.runs} splits), so the cap curve ` +
+`does not use it (walk miss ×${P.walk_miss} without it) while it stays a column of the odds stage. The calendar cuts are in the held-out block below.`;
 $('odds-note').textContent +=
 ` On the clock and growth: the clock is the strongest population term (${p4(age.d_brier)} Brier, ` +
 `${age.wins}/${age.runs} splits, ships in every leave-one-out rerun), growth is fitted but below the bar ` +
-`(${p4(growth.d_brier)}, ${growth.wins}/${growth.runs}) and enters no curve.` +
+`(${p4(growth.d_brier)}, ${growth.wins}/${growth.runs}): it is not in the cap curve, and it does not clear the bar on its own test.` +
 ` Reported elsewhere: Brier 0.155, AUC 0.842, walk-forward ×1.63. None of those is ours and none can be ` +
 `reproduced from this snapshot: on these rows and splits we measure Brier ${e.prior.brier.toFixed(4)} ` +
 `(base ${e.base.brier.toFixed(4)}), AUC ${e.prior.auc.toFixed(3)} and a walk-forward miss of ×${P.walk_miss}. ` +
@@ -165,7 +165,7 @@ const vt = $('tbl-value').tBodies[0];
 for (const [name, miss, dmiss, , verdict] of D.valueTable) {
 const tr = el('tr');
 tr.append(el('td', '', name), el('td', 'n', `×${miss.toFixed(2)}`), el('td', 'n', p3(dmiss)),
-el('td', 'v ' + (verdict === 'kept' ? 'v-kept' : 'v-out'), verdict === 'kept' ? 'in curve' : 'not used'));
+el('td', 'v ' + (verdict === 'kept' ? 'v-kept' : 'v-out'), verdict === 'kept' ? 'in curve' : 'rejected'));
 vt.append(tr);
 }
 const b = Object.fromEntries(P.blocks.map((x) => [x[0], x]));
@@ -193,15 +193,15 @@ const box = el('div', 'heldbox');
 const head = el('div', 'hhead');
 head.append(el('b', '', 'held out'), el('i', '', `${H.test} test rows of ${H.train + H.test} · ${H.runs} splits`));
 box.append(head, el('p', '',
-`P25–P75 odds ${B.lo.toFixed(2)}–${B.hi.toFixed(2)}: ${B.n} rows, real ${pct(B.real)} vs predicted ${pct(B.pred)}; ` +
+`P10–P90 odds ${B.lo.toFixed(2)}–${B.hi.toFixed(2)}: ${B.n} rows, real ${pct(B.real)} vs predicted ${pct(B.pred)}; ` +
 `that band holds ${B.pos_pct}% of the tokens on ${B.exp_pct}% of the predicted mass.`));
 const S = P.band;
 const H2 = H.calib;
 box.append(el('p', 'fnote',
 `Value band: ${S.n} priced rows, each a leave-one-out worth times its odds. The residual spread is ${S.sd_v} in ln. ` +
-`The shipped rank range (0.18 ln on worth, 0.02 on odds) covers ${S.cover.p50}% at a nominal 50% and ${S.cover.p80}% at 80% ` +
+`The rank range uses a fixed 0.18 ln on worth and 0.02 on odds (a sensitivity display, not the measured spread), and covers ${S.cover.p50}% at a nominal 50% and ${S.cover.p80}% at 80% ` +
 `(${S.coverHalf.p50}% / ${S.coverHalf.p80}% on the measurement half) - a rank range is not a dollar interval. ` +
-`The band each row carries uses multipliers ×${S.mult.lo50}–×${S.mult.hi50} at 50% and ×${S.mult.lo80}–×${S.mult.hi80} at 80%, ` +
+`The band each row carries uses multipliers ×${S.mult.lo50}–×${S.mult.hi50} at P25–P75 and ×${S.mult.lo80}–×${S.mult.hi80} at P10–P90, ` +
 `taken from the residual quantiles of one half of the rows and measured on the other: ${S.half.p50}% and ${S.half.p80}%. ` +
 `The odds half is the weaker one: across the ${H.runs} refits the odds logit moves by ${S.sd_odds} (about ${S.sd_odds_p} in probability at p = .5), ` +
 `against a value residual of ${S.sd_v}.`));
@@ -237,11 +237,11 @@ for (const t of H.loo) {
 const tr = el('tr');
 tr.append(el('td', '', labelOf(t.term)), el('td', 'n', sgn(t.d_brier, 4)),
 el('td', 'n', sgn(t.d_auc, 4)),       el('td', 'n', `${t.wins}/${H.runs}`),
-el('td', 'v ' + (t.verdict === 'kept' ? 'v-kept' : 'v-out'), t.verdict === 'kept' ? 'ships' : 'below bar'));
+el('td', 'v ' + (t.verdict === 'kept' ? 'v-kept' : 'v-out'), t.verdict === 'kept' ? 'ships' : 'rejected'));
 lb.append(tr);
 }
 loo.append(lb);
-box.append(el('i', 'mcap', 'leave one out · negative ΔBrier = the term helps'), loo);
+box.append(el('i', 'mcap', 'leave one out · negative ΔBrier = the term helps · the same bar as above'), loo);
 box.append(el('p', 'fnote',
 `${F.repeats}×${F.k}-fold ${F.mean.toFixed(4)} ± ${F.sd.toFixed(4)}; nested λ ${F.nested.toFixed(4)} ` +
 `vs fixed ${F.fixed.toFixed(4)} on the same folds (picked ${F.picked.join(' / ')}).`));
@@ -387,8 +387,8 @@ d.append(el('i', '', k), el('span', '', v));
 box.append(d);
 };
 fact('worth × odds', `${usd2(r[C.worth])} × ${r[C.odds].toFixed(6)} = ${usd2(r[C.imp])}`);
-fact('rank range', `${r[C.p10]}–${r[C.p90]} of ${R.length} · a rank, not a dollar interval`);
-fact('value band', `50% ${usd2(r[C.b25])}–${usd2(r[C.b75])} · 80% ${usd2(r[C.b10])}–${usd2(r[C.b90])}`);
+fact('rank range P10–P90', `${r[C.p10]}–${r[C.p90]} of ${R.length} · a rank, not a dollar interval`);
+fact('value band P25–P75, P10–P90', `${usd2(r[C.b25])}–${usd2(r[C.b75])} · ${usd2(r[C.b10])}–${usd2(r[C.b90])}`);
 fact('farm', `${f.chain} · ${f.tier} · gross ${usd2(f.gross)} − gas ${usd2(f.gas)} − carry ${usd2(f.carry)} = ${money(f.net)} · ${f.hold}d hold`);
 fact('chains', (r[C.chains] || []).map((x) => x[0]).join(', ') || r[C.chain]);
 fact('market cap', r[C.mcap] === null ? 'no token field' : usd(r[C.mcap]));
@@ -399,8 +399,34 @@ td.append(box);
 tr.append(td);
 return tr;
 }
+let liveOn = false;
+const tabBtns = ['pre-token', 'live token'].map((label, i) => {
+const b = el('button', 'chip', `${label} ${i === 0 ? R.length : D.liveList.length}`);
+b.onclick = () => { liveOn = i === 1; draw(); };
+$('chips').before(b);
+return b;
+});
+function liveDraw() {
+const q = filter.q;
+const keep = D.liveList.filter((r) => !q || (r[0] + ' ' + r[1] + ' ' + r[2]).toLowerCase().includes(q));
+$('live-list').textContent = keep.map((r) =>
+`${r[0]} · ${r[1]} · ${r[2]} · TVL ${usd(r[3])} · ${r[5] === null ? 'no market cap' : 'market cap ' + usd(r[5])}`).join('\n');
+$('nores').hidden = keep.length > 0;
+$('boardcount').textContent = `${keep.length} of ${D.liveList.length} live-token protocols`;
+}
 function draw() {
 const rows = marked();
+tabBtns[0].classList.toggle('on', !liveOn);
+tabBtns[1].classList.toggle('on', liveOn);
+$('board-table').hidden = liveOn;
+$('live-list').hidden = !liveOn;
+$('chips').hidden = liveOn;
+for (const id of ['x-csv', 'x-json']) $(id).hidden = liveOn;
+if (liveOn) {
+$('fstate').textContent = 'Token live: these protocols already trade, so their market cap is a fact, not a model. They are not ranked.';
+liveDraw();
+return;
+}
 tbody.textContent = '';
 const frag = document.createDocumentFragment();
 for (const r of rows) {
@@ -513,6 +539,7 @@ const r = R.find((x) => x[C.rank] === rank);
 if (!r) { location.hash = ''; return; }
 const w = Math.round(worth(r[C.ln], r[C.cat]));
 const z = zOf(r);
+const prnd = Number((z - [O.intercept, ...r[C.contrib]].map((x) => Number(x.toFixed(4))).reduce((a, b) => a + b, 0)).toFixed(4));
 const p = Number(oddsOf(r).toFixed(6));
 const imp = Math.round(w * p);
 const catOff = OFF.get(r[C.cat]) || 0;
@@ -534,7 +561,7 @@ const d = el('div');
 d.append(el('div', 'k', k), el('div', 'v', v), el('div', 's', s));
 g.append(d);
 };
-cell('implied value', usd2(imp), `50% ${usd2(r[C.b25])}–${usd2(r[C.b75])} · rank range ${r[C.p10]}–${r[C.p90]}`);
+cell('implied value', usd2(imp), `P25–P75 ${usd2(r[C.b25])}–${usd2(r[C.b75])} · rank range P10–P90 ${r[C.p10]}–${r[C.p90]}`);
 cell('worth if listed', usd2(w), `category multiple ×${(w / Math.max(r[C.tvl], 1)).toFixed(2)}`);
 cell('odds', pct(p, 1), `base stage ${pct(baseOdds(r), 1)} → ${pct(p, 1)}, category block net ${p4(net)}`);
 cell('7-day TVL', r[C.chg] === null ? '—' : sgn(r[C.chg], 1) + '%',
@@ -551,7 +578,8 @@ work.innerHTML =
 `<span class="op">${catOff < 0 ? '−' : '+'}</span> ${Math.abs(catOff).toFixed(4)} <span class="dim">(${r[C.cat]})</span>) ` +
 `<span class="op">=</span> <b>${usd2(w)}</b><br>` +
 `z <span class="op">=</span> ${O.intercept.toFixed(4)} <span class="op">+</span> ` +
-`${r[C.contrib].map((c) => (c < 0 ? '−' : '') + Math.abs(c).toFixed(4)).join(' ')} <span class="op">=</span> ${z.toFixed(4)} <span class="dim">(terms shown to 4 dp; z and odds below are the full-precision sum)</span><br>` +
+`${r[C.contrib].map((c) => (c < 0 ? '−' : '') + Math.abs(c).toFixed(4)).join(' ')} ` +
+`${prnd === 0 ? '' : `<span class="dim">${prnd < 0 ? '−' : '+'} ${Math.abs(prnd).toFixed(4)} rounding</span> `}<span class="op">=</span> ${z.toFixed(4)} <span class="dim">(4 dp terms; z is the exact sum rounded once)</span><br>` +
 `odds <span class="op">=</span> 1 / (1 + e<sup>−z</sup>) <span class="op">=</span> <b>${p.toFixed(6)}</b><br>` +
 `implied <span class="op">=</span> ${usd2(w)} × ${p.toFixed(6)} <span class="op">=</span> <b>${usd2(imp)}</b>`;
 a1.append(work);
@@ -559,8 +587,9 @@ a1.append(el('p', 'note', `The board ships ${usd2(r[C.imp])} for this row and th
 `gap ${usd2(Math.abs(imp - r[C.imp]))}. Every row is priced from the exact log TVL, the exact ` +
 `contributions and the exact intercept, the odds are rounded once to six decimals, and this page re-runs ` +
 `all ${R.length} rows from data.js, so the board, this page and the dossier run one multiplication and cannot disagree. ` +
-`The itemisation is asserted on every row: the intercept plus all eleven contributions equals the shipped z ` +
-`to 4 dp (${check.item === 0 ? 'no row disagrees' : check.item + ' rows disagree'}).`));
+`The itemisation is asserted on every row: the intercept plus all eleven contributions, rounded once, equals the shipped z ` +
+`to 4 dp (${check.item === 0 ? 'no row disagrees' : check.item + ' rows disagree'}). Each term is printed to 4 dp, so the printed ` +
+`terms can miss the printed z by up to 0.0002; the rounding line is that miss.`));
 const a2 = el('div', 'panel');
 a2.append(el('h3', '', 'Where the odds come from'));
 const terms = el('div', 'terms');

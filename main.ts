@@ -138,16 +138,17 @@ type Verdict = 'kept' | 'rejected';
 const oddsTerm = (name: string) => cmp.terms.find((t) => t.term === name)!;
 const valueTerm = (name: string) => blocks.find((b) => b.name === name)!;
 const d4 = (x: number): string => `${x <= 0 ? '' : '+'}${x.toFixed(4)}`;
-const terms: { term: string; stage: string; verdict: Verdict; note: string }[] = [
-  { term: 'ln TVL', stage: 'cap curve + odds', verdict: 'kept', note: `b ${fit.b} in the cap curve; ${d4(oddsTerm('ln_tvl').d_brier)} Brier, ${oddsTerm('ln_tvl').wins}/${cmp.runs} at the odds stage` },
-  { term: 'category offset', stage: 'cap curve', verdict: 'kept', note: `${fit.offsets.length} categories with four or more dated rows` },
-  { term: 'category prior', stage: 'odds stage', verdict: oddsTerm('cat_prior').verdict, note: `${d4(oddsTerm('cat_prior').d_brier)} Brier, ${d4(oddsTerm('cat_prior').d_auc)} AUC, ${oddsTerm('cat_prior').wins}/${cmp.runs} splits` },
-  { term: 'ln age', stage: 'odds stage', verdict: oddsTerm('ln_age').verdict, note: `${d4(oddsTerm('ln_age').d_brier)} Brier, ${oddsTerm('ln_age').wins}/${cmp.runs}; the cap curve prices TVL only (walk miss x${valueTerm('ln age').walk_miss} with the clock, x${fit.walk_miss} without)` },
-  { term: 'chain count', stage: 'odds stage', verdict: oddsTerm('ln_chains').verdict, note: `${d4(oddsTerm('ln_chains').d_brier)} Brier, ${oddsTerm('ln_chains').wins}/${cmp.runs}; the cap curve prices TVL only (walk miss x${valueTerm('chain count').walk_miss} with chain count, x${fit.walk_miss} without)` },
-  { term: '7-day growth', stage: 'odds stage only', verdict: oddsTerm('growth').verdict, note: `${d4(oddsTerm('growth').d_brier)} Brier but ${oddsTerm('growth').wins}/${cmp.runs} splits: noise` },
-  { term: 'placebo', stage: 'control', verdict: 'rejected', note: `${d4(cmp.placebo.brier - cmp.base.brier)} Brier, inside the ${cmp.floor.toFixed(4)} floor` },
+const terms: { term: string; stage: string; verdict: Verdict; basis: 'split' | 'construction'; note: string }[] = [
+  { term: 'ln TVL', stage: 'cap curve + odds', verdict: 'kept', basis: 'construction', note: `b ${fit.b} in the cap curve; ${d4(oddsTerm('ln_tvl').d_brier)} Brier, ${oddsTerm('ln_tvl').wins}/${cmp.runs} at the odds stage` },
+  { term: 'category offset', stage: 'cap curve', verdict: 'kept', basis: 'construction', note: `${fit.offsets.length} categories with four or more dated rows` },
+  { term: 'category prior', stage: 'odds stage', verdict: oddsTerm('cat_prior').verdict, basis: 'split', note: `${d4(oddsTerm('cat_prior').d_brier)} Brier, ${d4(oddsTerm('cat_prior').d_auc)} AUC, ${oddsTerm('cat_prior').wins}/${cmp.runs} splits` },
+  { term: 'ln age', stage: 'odds stage', verdict: oddsTerm('ln_age').verdict, basis: 'split', note: `${d4(oddsTerm('ln_age').d_brier)} Brier, ${oddsTerm('ln_age').wins}/${cmp.runs}; the cap curve prices TVL only (walk miss x${valueTerm('ln age').walk_miss} with the clock, x${fit.walk_miss} without)` },
+  { term: 'chain count', stage: 'odds stage', verdict: oddsTerm('ln_chains').verdict, basis: 'split', note: `${d4(oddsTerm('ln_chains').d_brier)} Brier, ${oddsTerm('ln_chains').wins}/${cmp.runs}; the cap curve prices TVL only (walk miss x${valueTerm('chain count').walk_miss} with chain count, x${fit.walk_miss} without)` },
+  { term: '7-day growth', stage: 'odds stage', verdict: oddsTerm('growth').verdict, basis: 'split', note: `${d4(oddsTerm('growth').d_brier)} Brier but ${oddsTerm('growth').wins}/${cmp.runs} splits: below the bar, still a fitted column of this stage` },
+  { term: 'placebo', stage: 'control', verdict: 'rejected', basis: 'split', note: `${d4(cmp.placebo.brier - cmp.base.brier)} Brier, inside the ${cmp.floor.toFixed(4)} floor` },
 ];
 const kept = terms.filter((t) => t.verdict === 'kept').length;
+const splitKept = terms.filter((t) => t.basis === 'split' && t.verdict === 'kept').length;
 
 // The cap-curve table: exactly the three terms the research refuted for the value multiple.
 const valueTable = ['7-day growth', 'ln age', 'chain count'].map((name) => {
@@ -242,6 +243,11 @@ const data = {
   terms,
   valueTable,
   kept,
+  splitKept,
+  liveList: s.protocols
+    .filter(hasToken)
+    .sort((a, b) => b.tvl_usd - a.tvl_usd || a.slug.localeCompare(b.slug))
+    .map((p) => [p.name, p.category ?? 'Unknown', p.chains[0] ?? '', Math.round(p.tvl_usd), p.change_7d, p.mcap_usd === null ? null : Math.round(p.mcap_usd)]),
   held,
   farm: {
     ticket: TICKET_USD, max: MAX_POSITIONS, reserve: RESERVE_USD, drop: DROP_SHARE,
@@ -331,7 +337,7 @@ process.stdout.write(
     `base Brier ${cmp.base.brier} AUC ${cmp.base.auc} -> prior ${cmp.prior.brier} AUC ${cmp.prior.auc} ` +
     `(delta ${cmp.delta_brier} +- ${cmp.se}, ${cmp.wins}/${cmp.runs} splits, floor ${cmp.floor}); ` +
     `placebo ${cmp.placebo.brier}; era ${held.era.map((e) => e.cut.slice(0, 4) + ' ' + e.base + '/' + e.prior).join(' ')}\n` +
-  `token radar: terms ${kept}/7 kept; top-40 overlap ${top40.overlap}/40, ${top40.moved} of ${top40.total} ranks move; ` +
+    `token radar: terms ${splitKept} of 5 tested kept, ${kept} of 7 in the model; top-40 overlap ${top40.overlap}/40, ${top40.moved} of ${top40.total} ranks move; ` +
     `CEX mean P shift ${shifts[0] ? shifts[0].shift : 0}\n` +
   `token radar: held out ${held.train}/${held.test} on ${held.runs} splits: band ${held.band.lo}-${held.band.hi} ` +
     `covers ${held.band.real} tokens vs ${held.band.pred} predicted (${held.band.pos_pct}% of all tokens in ${held.band.exp_pct}% of mass); ` +

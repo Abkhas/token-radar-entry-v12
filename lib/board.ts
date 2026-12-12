@@ -104,10 +104,12 @@ export function admit(s: Snap): Admission {
 }
 
 /**
- * 200 seeded refits at the measured spreads, not at a round number: the value
- * log-residual SD and the odds SD come from lib/validate.ts. This is a rank
- * range and nothing else - a rank is not a dollar interval, and the dollar
- * interval is carried separately (see the value band in main.ts).
+ * 200 seeded refits at a fixed rank perturbation: worth x exp(+-0.18 z) and odds
+ * +- 0.02 z in probability. It is deliberately a round number, not the measured
+ * residual spread (1.92 in ln, 0.019 in probability, reported in lib/validate.ts):
+ * at the measured spread every rank range is nearly the whole board, and this is
+ * a sensitivity display, not an interval. A rank is not a dollar interval either;
+ * the dollar interval is carried separately (see the value band in main.ts).
  */
 export function rankBands(
   rows: { slug: string; value_usd: number; odds: number }[],

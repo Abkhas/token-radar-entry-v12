@@ -209,11 +209,12 @@ export function heldOut(d: Design, l2: number, floor: number, runs = HELD_RUNS, 
     ece_decile: r4(cal.reduce((s, c) => s + c.n * Math.abs(c.real - c.pred), 0) / Math.max(te.length, 1)),
   };
 
-  // The middle half of the predictions, and what it actually covers.
+  // The middle 80% of the predictions, and what it actually covers.
   const sortedP = [...ps].sort((a, b) => a - b);
   const q = (t: number): number => sortedP[Math.min(sortedP.length - 1, Math.floor(t * (sortedP.length - 1)))];
-  const lo = q(0.25);
-  const hi = q(0.75);
+  // The 80% interval is the 10th and 90th percentiles, so the names say which one it is.
+  const lo = q(0.10);
+  const hi = q(0.90);
   const inside = te.map((_, k) => k).filter((k) => ps[k] >= lo && ps[k] <= hi);
   const posAll = ys.reduce((a, b) => a + b, 0);
   const posIn = inside.reduce((a, k) => a + ys[k], 0);
