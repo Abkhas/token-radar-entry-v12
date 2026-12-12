@@ -651,6 +651,7 @@ ch.append(el('h3', '', 'The same plan on three chains'));
 const cht = el('table', 'local');
 cht.innerHTML = '<thead><tr><td class="b">chain</td><td class="c">gas</td><td class="c">gas / gross</td>' +
 '<td class="c">net</td><td class="c">verdict</td></tr></thead><tbody></tbody>';
+const chb = cht.tBodies[0];
 ch.append(cht);
 const chn = el('p', 'note');
 ch.append(chn);
@@ -726,6 +727,7 @@ nf2.append(el('h3', '', 'Never farm these'));
 const nt = el('table', 'local');
 nt.innerHTML = '<thead><tr><td class="b">row</td><td class="c">chain</td><td class="c">gross</td>' +
 '<td class="c">gas + carry</td><td class="c">net</td></tr></thead><tbody></tbody>';
+const nb = nt.tBodies[0];
 nf2.append(nt);
 const nn = el('p', 'note');
 nf2.append(nn);
