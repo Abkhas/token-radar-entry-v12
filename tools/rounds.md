@@ -46,6 +46,17 @@ behavior at 320-1440 px and the detail/filtered routes), the exact-math audit
 - Scale: 768 px clean (tiles reflow, board scrolls inside its wrapper, no
   overflow, 0 JS errors). Detail and filtered routes clean at 390 and 1440.
 
+## Round 10
+- Content/exact-math: all tiles and tooltips match the locked counts (198 of
+  758 ranked, 40 watched / 20 above / 138 below, 416 live, 144 aside, Brier
+  0.1978, AUC 0.795, farm 28/43/127/9). Tooltip sums differ from their rounded
+  terms only by display rounding ($44 - $3 - $18 = 23 vs +23.27), which the
+  board's own arithmetic note explains.
+- Math audit on the final build: checksum and ledger match, worth/z/implied/
+  farm/tier 0 problems; odds 183 rows worst 1.2e-5 (6 dp rounding); the 198
+  band-order and 43 peer-monotonicity flags are the documented category-offset
+  behavior, not errors. Clean, no fix needed.
+
 ## Round 9
 - Accessibility: opening a detail dropped focus to body (the focused row is
   hidden), the back button never restored focus, and the plan-cap slider's
