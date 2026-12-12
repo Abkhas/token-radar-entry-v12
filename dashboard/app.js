@@ -107,10 +107,17 @@ const parts = [
 ['ranked on this board', c.ranked, '#67b7f5'],
 ['set aside: pre-token, under the floor or outside the watchlist', c.aside, '#33475c'],
 ];
+const inkOn = (hex) => {
+const ch = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+const lum = ch.map((x) => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4))
+.reduce((s, x, i) => s + x * [0.2126, 0.7152, 0.0722][i], 0);
+return lum > 0.179 ? '#06121a' : 'var(--ink)';
+};
 for (const [label, n, col] of parts) {
 const d = el('div', '', String(n));
 d.style.flex = String(n);
 d.style.background = col;
+d.style.color = inkOn(col);
 d.title = `${n} — ${label}`;
 $('accbar').append(d);
 }
