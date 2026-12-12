@@ -1,7 +1,7 @@
 // Token Radar v35-c — the value fit: ln market cap as a line in ln TVL plus a shrunk category offset.
 //
 // This is the cap curve and it stays a cap curve: one line in ln TVL, one offset per category,
-// nothing else. Growth and age are tested against it below and rejected — they price the odds
+// nothing else. Growth and age are tested against it below and dropped — they price the odds
 // stage instead. Fit set: priced, dated, non-CEX protocols (TVL > 0, market cap > 0).
 // Huber-weighted least squares at delta = 1.345 with 30 IRLS iterations, ridge 1e-8; an offset is
 // the category's mean residual shrunk by n/(n+10), and categories under 4 dated rows get none.
@@ -162,7 +162,7 @@ export interface TermTest {
   walk_miss: number;
   delta_two: number;
   delta_walk: number;
-  verdict: 'rejected' | 'kept';
+  verdict: 'out' | 'kept';
 }
 
 /**
@@ -222,7 +222,7 @@ export function termTests(s: Snap, base: ValueFit): TermTest[] {
       name: term.name, coef: round(beta[2]),
       two_fold_rmse: twoRmse, walk_miss: walkMiss,
       delta_two: dTwo, delta_walk: dWalk,
-      verdict: dTwo < 0 && dWalk < 0 ? 'kept' : 'rejected',
+      verdict: dTwo < 0 && dWalk < 0 ? 'kept' : 'out',
     };
   });
 }

@@ -114,7 +114,7 @@ export interface LooRow {
   d_auc: number;
   spread: number;
   wins: number;
-  verdict: 'kept' | 'rejected';
+  verdict: 'kept' | 'out';
 }
 
 export interface Folds {
@@ -144,6 +144,8 @@ export interface Held {
   band: Band;
   sig: SigBand;
   loo: LooRow[];
+  /** cat_block minus the sum of the five cat:* leaves: the dummies' interaction in one refit. */
+  cat: { block: number; leaves: number; gap: number };
   folds: Folds;
   era: EraRow[];
 }
@@ -272,7 +274,7 @@ export function heldOut(d: Design, l2: number, floor: number, runs = HELD_RUNS, 
       d_auc: Number(mean(dA.get(t)!).toFixed(6)),
       spread: Number(sd(dd).toFixed(6)),
       wins,
-      verdict: mB < -floor && wins >= Math.ceil(runs * 0.6) ? 'kept' : 'rejected',
+      verdict: mB < -floor && wins >= Math.ceil(runs * 0.6) ? 'kept' : 'out',
     };
   });
 
@@ -393,5 +395,16 @@ export function heldOut(d: Design, l2: number, floor: number, runs = HELD_RUNS, 
     };
   });
 
-  return { runs, train: cut, test: n - cut, cal, calib, band, sig, loo, folds, era };
+  // The block row prunes all five dummies in one refit; the five leaf rows prune one at a time
+  // with the other four still in. Their sums differ by exactly the dummies' interaction, so the
+  // page can print the block and the leaves as reconciled rather than contradictory.
+  const catLeaves = loo.filter((t) => t.term.startsWith('cat:'));
+  const catBlock = loo.find((t) => t.term === 'cat_block')!;
+  const cat = {
+    block: catBlock.d_brier,
+    leaves: Number(catLeaves.reduce((a, t) => a + t.d_brier, 0).toFixed(6)),
+    gap: Number((catBlock.d_brier - catLeaves.reduce((a, t) => a + t.d_brier, 0)).toFixed(6)),
+  };
+
+  return { runs, train: cut, test: n - cut, cal, calib, band, sig, loo, cat, folds, era };
 }

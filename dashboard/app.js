@@ -129,6 +129,7 @@ cat_block: 'category block',
 const labelOf = (t) => LABEL[t] ?? pretty(t);
 (function evidence() {
 const e = O.cmp;
+$('oddsn').textContent = String(O.pos);
 const kpi = (k, v, s) => {
 const d = el('div', 'kpi');
 d.append(el('div', 'k', k), el('b', '', v), el('span', '', s));
@@ -142,7 +143,7 @@ for (const t of e.terms) {
 const tr = el('tr');
 tr.append(el('td', '', LABEL[t.term] ?? t.term), el('td', 'n', p4(t.d_brier)), el('td', 'n', p4(t.d_auc)),
 el('td', 'n', `${t.wins}/${t.runs}`),
-el('td', 'v ' + (t.verdict === 'kept' ? 'v-kept' : 'v-out'), t.verdict === 'kept' ? 'ships' : 'rejected'));
+el('td', 'v ' + (t.verdict === 'kept' ? 'v-kept' : 'v-out'), t.verdict === 'kept' ? 'ships' : 'dropped'));
 tb.append(tr);
 }
 const cat = e.terms.find((t) => t.term === 'cat_prior');
@@ -165,7 +166,7 @@ const vt = $('tbl-value').tBodies[0];
 for (const [name, miss, dmiss, , verdict] of D.valueTable) {
 const tr = el('tr');
 tr.append(el('td', '', name), el('td', 'n', `×${miss.toFixed(2)}`), el('td', 'n', p3(dmiss)),
-el('td', 'v ' + (verdict === 'kept' ? 'v-kept' : 'v-out'), verdict === 'kept' ? 'in curve' : 'rejected'));
+el('td', 'v ' + (verdict === 'kept' ? 'v-kept' : 'v-out'), verdict === 'kept' ? 'in curve' : 'dropped'));
 vt.append(tr);
 }
 const b = Object.fromEntries(P.blocks.map((x) => [x[0], x]));
@@ -193,7 +194,7 @@ const box = el('div', 'heldbox');
 const head = el('div', 'hhead');
 head.append(el('b', '', 'held out'), el('i', '', `${H.test} test rows of ${H.train + H.test} · ${H.runs} splits`));
 box.append(head, el('p', '',
-`P10–P90 odds ${B.lo.toFixed(2)}–${B.hi.toFixed(2)}: ${B.n} rows, real ${pct(B.real)} vs predicted ${pct(B.pred)}; ` +
+`odds band P10–P90 (held out) ${B.lo.toFixed(2)}–${B.hi.toFixed(2)}: ${B.n} rows, real ${pct(B.real)} vs predicted ${pct(B.pred)}; ` +
 `that band holds ${B.pos_pct}% of the tokens on ${B.exp_pct}% of the predicted mass.`));
 const S = P.band;
 const H2 = H.calib;
@@ -201,7 +202,7 @@ box.append(el('p', 'fnote',
 `Value band: ${S.n} priced rows, each a leave-one-out worth times its odds. The residual spread is ${S.sd_v} in ln. ` +
 `The rank range uses a fixed 0.18 ln on worth and 0.02 on odds (a sensitivity display, not the measured spread), and covers ${S.cover.p50}% at a nominal 50% and ${S.cover.p80}% at 80% ` +
 `(${S.coverHalf.p50}% / ${S.coverHalf.p80}% on the measurement half) - a rank range is not a dollar interval. ` +
-`The band each row carries uses multipliers ×${S.mult.lo50}–×${S.mult.hi50} at P25–P75 and ×${S.mult.lo80}–×${S.mult.hi80} at P10–P90, ` +
+`The band each row carries uses multipliers ×${S.mult.lo50}–×${S.mult.hi50} at P25–P75 (measured) and ×${S.mult.lo80}–×${S.mult.hi80} at P10–P90 (measured), ` +
 `taken from the residual quantiles of one half of the rows and measured on the other: ${S.half.p50}% and ${S.half.p80}%. ` +
 `The odds half is the weaker one: across the ${H.runs} refits the odds logit moves by ${S.sd_odds} (about ${S.sd_odds_p} in probability at p = .5), ` +
 `against a value residual of ${S.sd_v}.`));
@@ -237,11 +238,13 @@ for (const t of H.loo) {
 const tr = el('tr');
 tr.append(el('td', '', labelOf(t.term)), el('td', 'n', sgn(t.d_brier, 4)),
 el('td', 'n', sgn(t.d_auc, 4)),       el('td', 'n', `${t.wins}/${H.runs}`),
-el('td', 'v ' + (t.verdict === 'kept' ? 'v-kept' : 'v-out'), t.verdict === 'kept' ? 'ships' : 'rejected'));
+el('td', 'v ' + (t.verdict === 'kept' ? 'v-kept' : 'v-out'), t.verdict === 'kept' ? 'ships' : 'dropped'));
 lb.append(tr);
 }
 loo.append(lb);
 box.append(el('i', 'mcap', 'leave one out · negative ΔBrier = the term helps · the same bar as above'), loo);
+box.append(el('p', 'fnote',
+`Category block vs its five leaves: the dummies removed one at a time sum to ${p4(H.cat.leaves)} ΔBrier, the block removed in one refit is ${p4(H.cat.block)}; the ${Math.abs(H.cat.gap).toFixed(4)} gap is their interaction.`));
 box.append(el('p', 'fnote',
 `${F.repeats}×${F.k}-fold ${F.mean.toFixed(4)} ± ${F.sd.toFixed(4)}; nested λ ${F.nested.toFixed(4)} ` +
 `vs fixed ${F.fixed.toFixed(4)} on the same folds (picked ${F.picked.join(' / ')}).`));
@@ -387,8 +390,8 @@ d.append(el('i', '', k), el('span', '', v));
 box.append(d);
 };
 fact('worth × odds', `${usd2(r[C.worth])} × ${r[C.odds].toFixed(6)} = ${usd2(r[C.imp])}`);
-fact('rank range P10–P90', `${r[C.p10]}–${r[C.p90]} of ${R.length} · a rank, not a dollar interval`);
-fact('value band P25–P75, P10–P90', `${usd2(r[C.b25])}–${usd2(r[C.b75])} · ${usd2(r[C.b10])}–${usd2(r[C.b90])}`);
+fact('rank range P10–P90 (sensitivity)', `${r[C.p10]}–${r[C.p90]} of ${R.length} · a rank, not a dollar interval`);
+fact('value band P25–P75 (measured), P10–P90 (measured)', `${usd2(r[C.b25])}–${usd2(r[C.b75])} · ${usd2(r[C.b10])}–${usd2(r[C.b90])}`);
 fact('farm', `${f.chain} · ${f.tier} · gross ${usd2(f.gross)} − gas ${usd2(f.gas)} − carry ${usd2(f.carry)} = ${money(f.net)} · ${f.hold}d hold`);
 fact('chains', (r[C.chains] || []).map((x) => x[0]).join(', ') || r[C.chain]);
 fact('market cap', r[C.mcap] === null ? 'no token field' : usd(r[C.mcap]));
@@ -400,7 +403,7 @@ tr.append(td);
 return tr;
 }
 let liveOn = false;
-const tabBtns = ['pre-token', 'live token'].map((label, i) => {
+const tabBtns = ['ranked', 'live token'].map((label, i) => {
 const b = el('button', 'chip', `${label} ${i === 0 ? R.length : D.liveList.length}`);
 b.onclick = () => { liveOn = i === 1; draw(); };
 $('chips').before(b);
@@ -423,7 +426,7 @@ $('live-list').hidden = !liveOn;
 $('chips').hidden = liveOn;
 for (const id of ['x-csv', 'x-json']) $(id).hidden = liveOn;
 if (liveOn) {
-$('fstate').textContent = 'Token live: these protocols already trade, so their market cap is a fact, not a model. They are not ranked.';
+$('fstate').textContent = 'Token live: these protocols already trade and are not ranked. Market cap is a fact where reported, not a model.';
 liveDraw();
 return;
 }
@@ -561,7 +564,7 @@ const d = el('div');
 d.append(el('div', 'k', k), el('div', 'v', v), el('div', 's', s));
 g.append(d);
 };
-cell('implied value', usd2(imp), `P25–P75 ${usd2(r[C.b25])}–${usd2(r[C.b75])} · rank range P10–P90 ${r[C.p10]}–${r[C.p90]}`);
+cell('implied value', usd2(imp), `P25–P75 (measured) ${usd2(r[C.b25])}–${usd2(r[C.b75])} · rank range P10–P90 (sensitivity) ${r[C.p10]}–${r[C.p90]}`);
 cell('worth if listed', usd2(w), `category multiple ×${(w / Math.max(r[C.tvl], 1)).toFixed(2)}`);
 cell('odds', pct(p, 1), `base stage ${pct(baseOdds(r), 1)} → ${pct(p, 1)}, category block net ${p4(net)}`);
 cell('7-day TVL', r[C.chg] === null ? '—' : sgn(r[C.chg], 1) + '%',

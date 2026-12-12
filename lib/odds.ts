@@ -163,7 +163,7 @@ export interface TermDelta {
   d_auc: number;
   wins: number;
   runs: number;
-  verdict: 'kept' | 'rejected';
+  verdict: 'kept' | 'out';
 }
 
 export interface SplitResult {
@@ -270,7 +270,7 @@ export function compare(s: Snap, d: Design, l2: number, runs = SPLIT_RUNS): Spli
       d_auc: Number(meanOf(da).toFixed(6)),
       wins,
       runs,
-      verdict: dB < -floor && wins >= Math.ceil(runs * 0.6) ? 'kept' : 'rejected',
+      verdict: dB < -floor && wins >= Math.ceil(runs * 0.6) ? 'kept' : 'out',
     };
   });
 
@@ -352,15 +352,21 @@ export function catShifts(s: Snap, d: Design, base: Model, prior: Model): CatShi
     e.p += q;
     g.set(p.category, e);
   });
+  // shift is the difference of the two numbers the table prints, not of the unrounded means:
+  // otherwise a reader subtracting the displayed columns can be off by 0.0001.
   return [...g.entries()]
-    .map(([category, v]) => ({
-      category,
-      n: v.n,
-      base: Number((v.b / v.n).toFixed(4)),
-      prior: Number((v.p / v.n).toFixed(4)),
-      shift: Number(((v.p - v.b) / v.n).toFixed(4)),
-      coef: off.get(category) ?? 0,
-    }))
+    .map(([category, v]) => {
+      const base = Number((v.b / v.n).toFixed(4));
+      const prior = Number((v.p / v.n).toFixed(4));
+      return {
+        category,
+        n: v.n,
+        base,
+        prior,
+        shift: Number((prior - base).toFixed(4)),
+        coef: off.get(category) ?? 0,
+      };
+    })
     .sort((a, b) => Math.abs(b.shift) - Math.abs(a.shift) || a.category.localeCompare(b.category));
 }
 

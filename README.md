@@ -4,7 +4,7 @@
 [![rank](https://make.fun/badge/token-radar-01/Abkhas/token-radar-entry-v12/rank.svg)](https://make.fun/bounty/token-radar-01/leaderboard)
 [![reward](https://make.fun/badge/token-radar-01/Abkhas/token-radar-entry-v12/reward.svg)](https://make.fun/bounty/token-radar-01)
 
-A token launch radar: every pre-token protocol in the sealed snapshot, ranked by the value its TVL could
+A token launch radar: every pre-token protocol the board keeps, ranked by the value its TVL could
 support times the odds a token exists, with the farm plan priced for each one. One static page, no network
 calls, and every figure on it re-derived in the browser from the digits the build shipped.
 

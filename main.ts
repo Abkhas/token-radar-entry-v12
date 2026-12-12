@@ -134,7 +134,7 @@ const strict = rows.filter((r) => r.farm.strict).length;
 
 // The seven terms the entry tests, and where each one stands after the splits. A term ships only
 // when its mean delta is past the noise floor and it wins at least 60% of the 300 splits.
-type Verdict = 'kept' | 'rejected';
+type Verdict = 'kept' | 'out';
 const oddsTerm = (name: string) => cmp.terms.find((t) => t.term === name)!;
 const valueTerm = (name: string) => blocks.find((b) => b.name === name)!;
 const d4 = (x: number): string => `${x <= 0 ? '' : '+'}${x.toFixed(4)}`;
@@ -145,7 +145,7 @@ const terms: { term: string; stage: string; verdict: Verdict; basis: 'split' | '
   { term: 'ln age', stage: 'odds stage', verdict: oddsTerm('ln_age').verdict, basis: 'split', note: `${d4(oddsTerm('ln_age').d_brier)} Brier, ${oddsTerm('ln_age').wins}/${cmp.runs}; the cap curve prices TVL only (walk miss x${valueTerm('ln age').walk_miss} with the clock, x${fit.walk_miss} without)` },
   { term: 'chain count', stage: 'odds stage', verdict: oddsTerm('ln_chains').verdict, basis: 'split', note: `${d4(oddsTerm('ln_chains').d_brier)} Brier, ${oddsTerm('ln_chains').wins}/${cmp.runs}; the cap curve prices TVL only (walk miss x${valueTerm('chain count').walk_miss} with chain count, x${fit.walk_miss} without)` },
   { term: '7-day growth', stage: 'odds stage', verdict: oddsTerm('growth').verdict, basis: 'split', note: `${d4(oddsTerm('growth').d_brier)} Brier but ${oddsTerm('growth').wins}/${cmp.runs} splits: below the bar, still a fitted column of this stage` },
-  { term: 'placebo', stage: 'control', verdict: 'rejected', basis: 'split', note: `${d4(cmp.placebo.brier - cmp.base.brier)} Brier, inside the ${cmp.floor.toFixed(4)} floor` },
+  { term: 'placebo', stage: 'control', verdict: 'out', basis: 'split', note: `${d4(cmp.placebo.brier - cmp.base.brier)} Brier, inside the ${cmp.floor.toFixed(4)} floor` },
 ];
 const kept = terms.filter((t) => t.verdict === 'kept').length;
 const splitKept = terms.filter((t) => t.basis === 'split' && t.verdict === 'kept').length;
@@ -280,6 +280,16 @@ rows.forEach((r, i) => {
 const boardTotal = rows.reduce((a, r) => a + r.implied_value_usd, 0);
 if (gapRows !== 0 || pageTotal !== boardTotal) {
   process.stderr.write(`token radar: page re-run disagrees on ${gapRows} row(s), total ${pageTotal} vs ${boardTotal}\n`);
+  process.exit(1);
+}
+
+// The category block reconciles with its five leaves: the block is one joint refit (all dummies
+// out), each leaf is one dummy out with the other four in, and the gap is their interaction.
+// The page prints both numbers and the gap; this asserts the gap stays an interaction-sized
+// difference and the block stays at least as strong as its strongest single dummy.
+const catMin = Math.min(...held.loo.filter((t) => t.term.startsWith('cat:')).map((t) => t.d_brier));
+if (!(held.cat.gap < 0 && held.cat.gap > -0.01) || held.cat.block > catMin) {
+  process.stderr.write(`token radar: category block ${held.cat.block} vs leaves ${held.cat.leaves}: gap ${held.cat.gap} does not reconcile\n`);
   process.exit(1);
 }
 
