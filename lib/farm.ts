@@ -41,7 +41,12 @@ export function holdDays(p: Proto, s: Snap): number {
   return 30;
 }
 
-export const carryFor = (hold: number): number => Math.round(TICKET_USD * TBILL * hold / 365 * 100) / 100;
+/** Carry on a stated plan cap: the same 4.3% T-bill rate over the hold, in dollars. */
+export const carryAt = (cap: number, hold: number): number => Math.round(cap * TBILL * hold / 365 * 100) / 100;
+export const carryFor = (hold: number): number => carryAt(TICKET_USD, hold);
+
+/** The day each step is reached: the hold starts at step 6, half of it is spent, then the exit. */
+export const stepDay = (hold: number): number[] => [0, 0, 0, 0, 0, hold / 2, hold, hold];
 
 export interface FarmNumbers {
   chain: string;
@@ -90,6 +95,28 @@ export interface FarmStep {
   cumulative: number;
   minutes: number;
   tx: number;
+  day: number;
+  net: number;
+}
+
+/** One chain, the same plan: only the gas line changes, so exposure and gross do not move. */
+export interface ChainPrice {
+  chain: string;
+  gas: number;
+  net: number;
+  break_even: number;
+}
+
+export function chainPricing(chains: string[], f: FarmNumbers, n = 3): ChainPrice[] {
+  return chains.slice(0, n).map((chain) => {
+    const gas = gasFor(chain);
+    return {
+      chain,
+      gas,
+      net: Math.round((f.gross - gas - f.carry) * 100) / 100,
+      break_even: f.exposure > 0 ? Math.round((gas + f.carry) / f.exposure * 10000) / 10000 : 0,
+    };
+  });
 }
 
 export const TX = [1, 1, 0, 2, 0, 0, 6, 1]; // 11 transactions over the plan
@@ -128,10 +155,13 @@ export const fillStep = (tpl: string, p: Proto, f: FarmNumbers): string => {
 /** The eight steps, each 20-600 characters, with its gas, break-even mark and hands-on minutes. */
 export function farmPlan(s: Snap, p: Proto, f: FarmNumbers): FarmStep[] {
   let cumulative = 0;
+  const days = stepDay(f.hold);
   return STEP_TPL.map((tpl, i) => {
     const gas = Math.round(f.gas * TX[i] / GAS_TX * 100) / 100;
     cumulative = Math.round((cumulative + gas) * 100) / 100;
-    const hurdle = i >= 6 ? f.carry : 0;
+    const day = days[i];
+    // Carry is charged as the hold is spent, so the hurdle column rises before the exit does.
+    const hurdle = Math.round(f.carry * day / f.hold * 100) / 100;
     return {
       n: i + 1,
       text: fillStep(tpl, p, f),
@@ -141,6 +171,9 @@ export function farmPlan(s: Snap, p: Proto, f: FarmNumbers): FarmStep[] {
       cumulative,
       minutes: MIN[i],
       tx: TX[i],
+      day,
+      // Running net: the gross only exists once the token is sold, so early steps carry cost alone.
+      net: Math.round(((i >= 6 ? f.gross : 0) - cumulative - hurdle) * 100) / 100,
     };
   });
 }

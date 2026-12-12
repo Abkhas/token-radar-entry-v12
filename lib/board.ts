@@ -189,6 +189,8 @@ export function boardChecks(s: Snap, rows: BoardRow[], adm: Admission, fit: Valu
     if (r.rank !== i + 1) problems.push(`rank ${r.rank} at row ${i + 1}`);
     if (i > 0 && rows[i - 1].implied_value_usd < r.implied_value_usd) problems.push(`implied rises at ${r.slug}`);
     if (valueOf(fit, s.protocols.find((p) => p.slug === r.slug)!) !== r.value_usd) problems.push(`value recompute ${r.slug}`);
+    // The one rounding rule: implied is the shipped worth times the shipped odds, rounded once.
+    if (Math.round(r.value_usd * r.odds) !== r.implied_value_usd) problems.push(`implied recompute ${r.slug}`);
   });
   const outside = rows.filter((r) => r.badge !== 'WATCH').length;
   if (outside < 60) problems.push(`only ${outside} rows outside the watchlist`);

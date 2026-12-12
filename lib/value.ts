@@ -232,9 +232,21 @@ const shrinkOf = (n: number): number => n / (n + VALUE_KAPPA);
 export const offsetOf = (fit: ValueFit, category: string): number =>
   fit.offsets.find((o) => o.category === category)?.offset ?? 0;
 
+/**
+ * Point value in dollars, from the rounded shipped coefficients and the exact log TVL.
+ * The log TVL is carried as a double to the page, so the board's worth, the page's worth and the
+ * dossier's worth are the same integer: one function, one rounding rule, no seam to reconcile.
+ */
+export function valueFromLn(fit: ValueFit, lnTvl: number, category: string | null): number {
+  return Math.round(Math.exp(fit.a + fit.b * lnTvl + offsetOf(fit, category)));
+}
+
+/** The exact log TVL every published figure is priced from: one rounding, at the dollar. */
+export const lnTvlOf = (p: Proto): number => Math.log(p.tvl_usd + 1);
+
 /** Point value in dollars, from the rounded shipped coefficients. */
 export function valueOf(fit: ValueFit, p: Proto): number {
-  return Math.round(Math.exp(fit.a + fit.b * Math.log(p.tvl_usd + 1) + offsetOf(fit, p.category)));
+  return valueFromLn(fit, lnTvlOf(p), p.category);
 }
 
 export interface PeerRow {

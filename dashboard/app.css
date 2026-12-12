@@ -155,6 +155,59 @@ ol.steps .g{color:var(--dim2);font-size:11px;margin-left:6px;white-space:nowrap}
 .local td.b{text-align:right;color:var(--dim2)}
 .local td.c{text-align:right;font-family:ui-monospace,monospace}
 
+/* the priced plan: slider, eight-step ladder, chain table */
+.qlink{background:#0a121a;border:1px solid var(--line2);border-radius:20px;color:var(--dim);font:inherit;
+  font-size:11px;padding:3px 10px;cursor:pointer}
+.qlink:hover{border-color:var(--blue);color:var(--ink)}
+.caprow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 10px}
+.caprow label{font-size:10px;letter-spacing:.07em;text-transform:uppercase;color:var(--dim2)}
+.caprow input[type=range]{width:180px;accent-color:#4bd6a0}
+.caprow output{font-variant-numeric:tabular-nums;font-weight:650;font-size:14px;min-width:62px}
+.caprow .hint{font-size:11px;color:var(--dim2)}
+table.plan{width:100%;border-collapse:collapse;font-size:11.5px;table-layout:fixed}
+table.plan th{font-size:9.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--dim2);font-weight:500;
+  text-align:left;padding:5px 6px;border-bottom:1px solid var(--line)}
+table.plan th.n,table.plan td.n{text-align:right;font-family:ui-monospace,monospace;font-variant-numeric:tabular-nums}
+table.plan td{padding:5px 6px;border-bottom:1px solid #16222e;vertical-align:top;white-space:normal;line-height:1.38}
+table.plan tr:last-child td{border-bottom:0}
+table.plan td.st{color:var(--blue);font-family:ui-monospace,monospace;font-weight:700}
+table.plan tr.exit td{background:#0f1b24}
+.pos{color:var(--green)}.neg{color:var(--red)}
+.verdict{border:1px solid var(--line2);border-radius:8px;padding:8px 11px;margin:10px 0 0;font-size:12px;color:var(--dim)}
+.verdict b{color:var(--ink)}
+.verdict.farm{border-color:#2f6b52;background:#0c1a15}
+.verdict.marginal{border-color:#5d4a2c;background:#1a160f}
+.verdict.skip{border-color:#5a3230;background:#1a1012}
+.trigs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.trig{border:1px solid var(--line);border-radius:8px;padding:7px 9px;background:#0d1620}
+.trig .k{font-size:9.5px;letter-spacing:.07em;text-transform:uppercase;color:var(--dim2)}
+.trig b{display:block;font-size:14px;margin:2px 0 1px;font-variant-numeric:tabular-nums}
+.trig span{font-size:10.5px;color:var(--dim2);line-height:1.35}
+.terms{display:grid;grid-template-columns:1fr 1fr;gap:0 16px;margin-top:2px}
+.terms .t{display:flex;justify-content:space-between;gap:8px;padding:3px 0;border-bottom:1px dotted #1a2735;font-size:11.5px}
+.terms .t .a{color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.terms .t b{font-family:ui-monospace,monospace;font-weight:600;font-variant-numeric:tabular-nums}
+.fnet{display:block;font-size:10.5px;margin-top:1px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-top:4px}
+.cellx{border:1px solid var(--line);border-radius:6px;padding:5px 6px;font-size:11px;text-align:right;
+  font-variant-numeric:tabular-nums;background:#0d1620}
+.cellx i{display:block;font-style:normal;font-size:9px;color:var(--dim2);text-align:left}
+/* the farm queue */
+.qhead{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;
+  border:1px solid var(--line);border-radius:10px;background:var(--bg2);padding:14px 16px;margin-bottom:12px}
+.qhead h2{font-size:19px}
+.qhead p{margin:4px 0 0;color:var(--dim);max-width:80ch;font-size:12px}
+.qsum{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:12px}
+table.queue{width:100%;border-collapse:collapse;font-size:11.5px;table-layout:fixed}
+table.queue th{position:sticky;top:0;background:#0d1620;color:var(--dim2);font-weight:500;font-size:9.5px;
+  letter-spacing:.06em;text-transform:uppercase;text-align:left;padding:7px 6px;border-bottom:1px solid var(--line)}
+table.queue th.n,table.queue td.n{text-align:right;font-family:ui-monospace,monospace;font-variant-numeric:tabular-nums}
+table.queue td{padding:6px;border-bottom:1px solid #16222e;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+table.queue tr.r{cursor:pointer}
+table.queue tr.r:hover td{background:#14202b}
+.ladder{display:flex;gap:2px;align-items:flex-end;height:20px}
+.ladder i{display:block;width:5px;border-radius:1px;background:var(--blue);opacity:.85}
+
 .foot{border-top:1px solid var(--line);margin-top:8px;padding:14px 26px 30px;color:var(--dim2);font-size:11.5px}
 .foot p{margin:0 0 4px;max-width:150ch}
 [hidden]{display:none!important}

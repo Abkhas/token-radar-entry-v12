@@ -21,7 +21,7 @@ import {
   catShifts, compare, design, eraSplit, fitAll, hasToken, overlap, pickLambda, score, BASE_TERMS,
 } from './lib/odds.ts';
 import type { Snap } from './lib/spec.ts';
-import { CHAIN_GAS, DROP_SHARE, GAS_TX, MAX_POSITIONS, MIN, RESERVE_USD, STEP_TPL, TBILL, TICKET_USD, TX, carryFor } from './lib/farm.ts';
+import { CHAIN_GAS, DROP_SHARE, GAS_TX, MAX_POSITIONS, MIN, RESERVE_USD, STEP_TPL, TBILL, TICKET_USD, TX, carryFor, gasFor } from './lib/farm.ts';
 import { buildDossier } from './vendor/makefun-board.ts';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
@@ -60,22 +60,26 @@ const full = fitAll(s, d, lambda);
 const shifts = catShifts(s, d, full.base, full.prior);
 
 const adm = admit(s);
-const rows = buildBoard(s, fit, (slug) => {
-  const i = d.rows.findIndex((p) => p.slug === slug);
-  return score(full.prior, d.F, i);
-});
+
+// The one rounding rule, and the whole of it:
+//   worth   = round(exp(a + b x ln TVL + offset))   on the exact log TVL, rounded once at the dollar
+//   z       = intercept + one contribution per term, summed in this order at full precision
+//   odds    = round(1 / (1 + e^-z), 6)               rounded once at six decimals
+//   implied = round(worth x odds)                   one multiplication of the two shipped numbers
+// The page gets the exact intercept, contributions and log TVL, runs the identical expression in
+// the identical order, and so lands on the identical integers: the gap is asserted to be zero.
+const intercept = full.prior.coef[0];
+const contribOf = (i: number): number[] => full.prior.idx.map((j, k) => full.prior.coef[k + 1] * d.F[i][j]);
+const zSum = (i: number): number => contribOf(i).reduce((a, b) => a + b, intercept);
+const zOf = (i: number): number => Number(zSum(i).toFixed(4));
+const oddsAt = (i: number): number => Number((1 / (1 + Math.exp(-zSum(i)))).toFixed(6));
+
+const rows = buildBoard(s, fit, (slug) => oddsAt(d.rows.findIndex((p) => p.slug === slug)));
 const problems = boardChecks(s, rows, adm, fit);
 if (problems.length > 0) {
   for (const p of problems) process.stderr.write(`token radar: board check: ${p}\n`);
   process.exit(1);
 }
-
-// The page rebuilds the odds from the published digits: intercept plus one contribution per term,
-// each contribution rounded to four decimals here and summed in the same order there.
-const contribOf = (i: number): number[] =>
-  full.prior.idx.map((j, k) => Number((full.prior.coef[k + 1] * d.F[i][j]).toFixed(4)));
-const zOf = (i: number): number =>
-  Number((full.prior.coef[0] + contribOf(i).reduce((a, b) => a + b, 0)).toFixed(4));
 
 const bands = rankBands(rows);
 const rowOf = new Map(rows.map((r) => [r.slug, r]));
@@ -149,12 +153,13 @@ const rowData = rows.map((r) => {
     r.change_7d === null ? null : r.change_7d, age, badgeCode[r.badge],
     r.value_usd, r.odds, r.implied_value_usd, bands.get(r.slug)![0], bands.get(r.slug)![1],
     p.mcap_usd !== null ? Math.round(p.mcap_usd) : null,
-    Number(Math.log(r.tvl_usd + 1).toFixed(4)),
+    Math.log(r.tvl_usd + 1),
     contribOf(i),
     Number(score(full.base, d.F, i).toFixed(6)),
     zOf(i),
     r.rank,
     r.farm,
+    r.chains.slice(0, 3).map((c) => [c, gasFor(c)]),
   ];
 });
 
@@ -169,8 +174,8 @@ const dashBytes = (): number => {
 };
 
 const data = {
-  v: 35,
-  tag: 'criteria-first',
+  v: 36,
+  tag: 'priced-plan',
   as_of: s.as_of,
   source: s.source,
   floor: s.floor_usd,
@@ -197,7 +202,7 @@ const data = {
   },
   odds: {
     lambda, curve, terms: BASE_TERMS as unknown as string[], cols: d.names, cats: d.cats,
-    intercept: full.prior.coef[0], coef: full.prior.coef.slice(1),
+    intercept, coef: full.prior.coef.slice(1),
     base_intercept: full.base.coef[0], base_coef: full.base.coef.slice(1),
     cmp, era, shifts, overlap: top40,
     n: d.rows.length, pos: d.y.reduce((a, b) => a + b, 0),
@@ -215,6 +220,29 @@ const data = {
   text_bytes: dashBytes(),
   rows: rowData,
 };
+
+// The zero-gap assertion: run the page's own expression on exactly the doubles data.js carries.
+// A single row that disagrees fails the build, so board, page and dossier cannot drift apart.
+const offOf = new Map(fit.offsets.map((o) => [o.category, o.offset]));
+const sigmoid = (z: number): number => 1 / (1 + Math.exp(-z));
+let gapRows = 0;
+let pageTotal = 0;
+rows.forEach((r, i) => {
+  const rd = rowData[i];
+  const ln = rd[14] as number;
+  const contrib = rd[15] as number[];
+  const worth = Math.round(Math.exp(fit.a + fit.b * ln + (offOf.get(r.category) || 0)));
+  const z = contrib.reduce((a, b) => a + b, intercept);
+  const odds = Number(sigmoid(z).toFixed(6));
+  const implied = Math.round(worth * odds);
+  if (worth !== r.value_usd || odds !== r.odds || implied !== r.implied_value_usd) gapRows++;
+  pageTotal += implied;
+});
+const boardTotal = rows.reduce((a, r) => a + r.implied_value_usd, 0);
+if (gapRows !== 0 || pageTotal !== boardTotal) {
+  process.stderr.write(`token radar: page re-run disagrees on ${gapRows} row(s), total ${pageTotal} vs ${boardTotal}\n`);
+  process.exit(1);
+}
 
 mkdirSync(out, { recursive: true });
 writeFileSync(join(out, 'board.json'), `${JSON.stringify({ as_of: s.as_of, source: s.source, rows: output })}\n`);
@@ -261,7 +289,7 @@ writeFileSync(join(out, 'dossier.json'), dossier);
 const sizeOf = (p: string): number => statSync(p).size;
 const mm = (n: number): string => `${(n / 1e6).toFixed(2)}M`;
 process.stdout.write(
-  `token radar v35-c: ${s.protocols.length} protocols, ${s.watchlist.length} watched, ${rows.length} ranked ` +
+  `token radar v36: ${s.protocols.length} protocols, ${s.watchlist.length} watched, ${rows.length} ranked ` +
     `(${adm.live} live, ${adm.setAside} set aside, ${listedOnBoard} ranked rows already listed) — ` +
     `${tiers.farm ?? 0} farm, ${tiers.marginal ?? 0} marginal, ${tiers.skip ?? 0} skip, ${strict} strict\n` +
   `token radar: cap curve a=${fit.a} b=${fit.b} n=${fit.n} two-fold ${fit.two_fold_rmse} walk_miss x${fit.walk_miss} ` +
