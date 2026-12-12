@@ -46,6 +46,15 @@ behavior at 320-1440 px and the detail/filtered routes), the exact-math audit
 - Scale: 768 px clean (tiles reflow, board scrolls inside its wrapper, no
   overflow, 0 JS errors). Detail and filtered routes clean at 390 and 1440.
 
+## Round 9
+- Accessibility: opening a detail dropped focus to body (the focused row is
+  hidden), the back button never restored focus, and the plan-cap slider's
+  visible label was not associated with it.
+- Fix: focus the back button when a detail opens, restore focus to the
+  originating row on back (deferred a task, since the board redraws first),
+  and link the cap label with for/id. Probe now reports 0 unlabeled controls
+  and back focus on TR.row.
+
 ## Round 8
 - Legibility/scale: headless Chrome on Windows clamps the window to 500 px, so
   a 390 px screenshot is a cropped 500 px render. A 390 px iframe probe found

@@ -560,9 +560,21 @@ const baseLogit = Math.log(baseOdds(r) / (1 - baseOdds(r)));
 const net = z - baseLogit;
 const crumb = el('div', 'crumb');
 const back = el('button', '', '← back to the board');
-back.onclick = () => { location.hash = ''; };
+back.onclick = () => {
+location.hash = '';
+setTimeout(() => {
+for (const tr of document.querySelectorAll('#rows tr.row')) {
+if (tr.children[0].textContent === String(rank)) {
+tr.focus({ preventScroll: true });
+tr.scrollIntoView({ block: 'nearest' });
+break;
+}
+}
+}, 0);
+};
 crumb.append(back, el('div', 'dim', `rank ${r[C.rank]} of ${R.length} · ${D.as_of} snapshot`));
 viewD.append(crumb);
+back.focus();
 const head = el('div', 'dhead');
 head.append(el('h2', '', r[C.name]));
 head.append(el('p', 'sub2', `${r[C.cat]} · ${r[C.chain]} · ${BADGE[r[C.badge]]} · ` +
@@ -630,7 +642,9 @@ viewD.append(row1);
 const pl = el('div', 'panel');
 pl.append(el('h3', '', 'If it launches, the eight steps at your cap'));
 const caprow = el('div', 'caprow');
-caprow.append(el('label', '', 'plan cap'));
+const caplab = el('label', '', 'plan cap');
+caplab.htmlFor = 'cap';
+caprow.append(caplab);
 const range = el('input');
 range.type = 'range';
 range.id = 'cap';
