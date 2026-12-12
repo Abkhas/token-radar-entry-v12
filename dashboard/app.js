@@ -38,6 +38,7 @@ const pct = (n, d = 1) => (n * 100).toFixed(d) + '%';
 const p4 = (n) => (n <= 0 ? '−' : '+') + Math.abs(n).toFixed(4);
 const sgn = (n, d = 2) => (n < 0 ? '−' : '') + Math.abs(n).toFixed(d);
 const p3 = (n) => (Math.abs(n) < 0.0005 ? '0.000' : (n > 0 ? '+' : '−') + Math.abs(n).toFixed(3));
+const hs = (s) => String(s).replace(/[&<>]/g, (c) => '&#' + c.charCodeAt(0) + ';');
 const pretty = (n) => n.startsWith('cat')
 ? 'category · ' + n.slice(3)
 : n.replace(/^ln_/, 'ln ').replace(/_/g, ' ');
@@ -582,7 +583,7 @@ a1.append(el('h3', '', 'The arithmetic'));
 const work = el('div', 'work');
 work.innerHTML =
 `worth <span class="op">=</span> exp(${P.a} <span class="op">+</span> ${P.b} × ${r[C.ln]} ` +
-`<span class="op">${catOff < 0 ? '−' : '+'}</span> ${Math.abs(catOff).toFixed(4)} <span class="dim">(${r[C.cat]})</span>) ` +
+`<span class="op">${catOff < 0 ? '−' : '+'}</span> ${Math.abs(catOff).toFixed(4)} <span class="dim">(${hs(r[C.cat])})</span>) ` +
 `<span class="op">=</span> <b>${usd2(w)}</b><br>` +
 `z <span class="op">=</span> ${O.intercept.toFixed(4)} <span class="op">+</span> ` +
 `${r[C.contrib].map((c) => (c < 0 ? '−' : '') + Math.abs(c).toFixed(4)).join(' ')} ` +
@@ -629,7 +630,7 @@ range.id = 'cap';
 range.min = '1000';
 range.max = '20000';
 range.step = '500';
-range.value = String(cap.v);
+range.value = cap.v;
 const outv = el('output', '', usd2(cap.v));
 caprow.append(range, outv, el('span', 'hint',
 `drag: every figure below re-prices · ${F.max} positions, ${usd(F.reserve)} reserve outside the plan`));
@@ -650,7 +651,6 @@ ch.append(el('h3', '', 'The same plan on three chains'));
 const cht = el('table', 'local');
 cht.innerHTML = '<thead><tr><td class="b">chain</td><td class="c">gas</td><td class="c">gas / gross</td>' +
 '<td class="c">net</td><td class="c">verdict</td></tr></thead><tbody></tbody>';
-const chb = cht.tBodies[0];
 ch.append(cht);
 const chn = el('p', 'note');
 ch.append(chn);
@@ -726,7 +726,6 @@ nf2.append(el('h3', '', 'Never farm these'));
 const nt = el('table', 'local');
 nt.innerHTML = '<thead><tr><td class="b">row</td><td class="c">chain</td><td class="c">gross</td>' +
 '<td class="c">gas + carry</td><td class="c">net</td></tr></thead><tbody></tbody>';
-const nb = nt.tBodies[0];
 nf2.append(nt);
 const nn = el('p', 'note');
 nf2.append(nn);
@@ -743,14 +742,14 @@ vd.innerHTML = `<b>${money(q.net)}</b> at a ${usd2(q.cap)} cap — <b>skip</b>: 
 `clears ${cents(q.gas)} gas plus ${cents(q.carry)} carry. Both sides scale with the cap, so the sign is the ` +
 `same at $1,000 and at $20,000; ${usd2(q.exposure)} of exposure earns ${cents(q.gross)} at a ${(F.drop * 100).toFixed(0)}% drop.`;
 } else {
-vd.innerHTML = `<b>${money(q.net)}</b> at a ${usd2(q.cap)} cap on ${r[C.chain]} — <b>${q.tier}</b>: gross ` +
+vd.innerHTML = `<b>${money(q.net)}</b> at a ${usd2(q.cap)} cap on ${hs(r[C.chain])} — <b>${q.tier}</b>: gross ` +
 `${cents(q.gross)} clears ${cents(q.gas)} gas and ${cents(q.carry)} carry, break-even drop ` +
 `${(q.be * 100).toFixed(2)}%, ${(F.min.reduce((s, x) => s + x, 0) / 60).toFixed(1)} hands-on hours.` +
 (q.tier === 'farm' ? ` ${F.max} of these fit the plan; the reserve stays out.` : '');
 }
 fl.innerHTML = `${usd(q.cap)} ticket × ${usd2(imp)} implied ÷ ${usd(r[C.tvl])} TVL = <b>${usd2(q.exposure)}</b> ` +
 `of exposure at a ${(F.drop * 100).toFixed(0)}% drop share → ${cents(q.gross)} gross, less ${cents(q.gas)} gas on ` +
-`${r[C.chain]} and ${cents(q.carry)} carry over ${q.hold} days → <b>${money(q.net)}</b> net. ` +
+`${hs(r[C.chain])} and ${cents(q.carry)} carry over ${q.hold} days → <b>${money(q.net)}</b> net. ` +
 `Break-even drop ${(q.be * 100).toFixed(2)}%.`;
 tb.textContent = '';
 let gasSum = 0;
