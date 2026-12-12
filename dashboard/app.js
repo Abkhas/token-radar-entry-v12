@@ -204,12 +204,103 @@ const LABEL = {
   $('shift-note').textContent =
     `Mean odds for the rows that carry no token, before and after the category block. The exchange column ` +
     `moves ${sgn(cex.shift, 3)} over ${cex.n} rows: an exchange at ${usd(2e9)} TVL is a capped venue, not a launch.`;
+  $('held-aside').append(heldBlock());
 })();
 
+/* ------------------------------------------------------------------ held out */
+/* The odds stage's own check, on rows the fit never saw: are the odds honest, how
+ * much of the signal sits in the middle half, which terms carry it, and does the
+ * level survive reshuffling the folds. Every number comes from board.json. */
+function heldBlock() {
+  const H = D.held;
+  const B = H.band, F = H.folds;
+  const box = el('div', 'heldbox');
+  const head = el('div', 'hhead');
+  head.append(el('b', '', 'held out'), el('i', '', `${H.test} test rows of ${H.train + H.test} · ${H.runs} splits`));
+  box.append(head, el('p', '',
+    `P25–P75 odds ${B.lo.toFixed(2)}–${B.hi.toFixed(2)}: ${B.n} rows, real ${pct(B.real)} vs predicted ${pct(B.pred)}; ` +
+    `that band holds ${B.pos_pct}% of the tokens on ${B.exp_pct}% of the predicted mass.`));
+
+  const cal = el('table', 'mini');
+  const ch = el('tr');
+  for (const h of ['pred', 'real', 'n']) ch.append(el('th', '', h));
+  const calh = el('thead');
+  calh.append(ch);
+  cal.append(calh);
+  const cb = el('tbody');
+  for (const c of H.cal) {
+    const tr = el('tr');
+    tr.append(el('td', '', pct(c.pred)), el('td', '', pct(c.real)), el('td', 'n', String(c.n)));
+    cb.append(tr);
+  }
+  cal.append(cb);
+  box.append(el('i', 'mcap', 'deciles · every tenth of the test rows'), cal);
+
+  const loo = el('table', 'mini');
+  const lh = el('tr');
+  for (const h of ['term', 'ΔBrier', 'ΔAUC', 'wins', '']) lh.append(el('th', '', h));
+  const looh = el('thead');
+  looh.append(lh);
+  loo.append(looh);
+  const lb = el('tbody');
+  for (const t of H.loo) {
+    const tr = el('tr');
+    tr.append(el('td', '', LABEL[t.term] ?? t.term), el('td', 'n', sgn(t.d_brier, 4)),
+      el('td', 'n', sgn(t.d_auc, 4)), el('td', 'n', `${t.wins}/${H.runs}`),
+      el('td', 'v v-' + t.verdict, t.verdict));
+    lb.append(tr);
+  }
+  loo.append(lb);
+  box.append(el('i', 'mcap', 'leave one out · negative ΔBrier = the term helps'), loo);
+
+  box.append(el('p', 'fnote',
+    `${F.repeats}×${F.k}-fold ${F.mean.toFixed(4)} ± ${F.sd.toFixed(4)}; nested λ ${F.nested.toFixed(4)} ` +
+    `vs fixed ${F.fixed.toFixed(4)} on the same folds (picked ${F.picked.join(' / ')}).`));
+  const era = O.era;
+  box.append(el('p', 'fnote',
+    `Era walk-forward: ${era.prior_auc.toFixed(3)} with the prior vs ${era.auc.toFixed(3)} without, over ${era.test_n} rows after ${era.cut}. ` +
+    `Both designs drop after the cut, so part of the level is era; the ordering is what transfers.`));
+  return box;
+}
+
 /* ------------------------------------------------------------------ board */
+/* The board is a view over one list: a text filter, a badge filter and a sort.
+ * Every control reads and writes the same three fields, so the state line under the
+ * toolbar can always say exactly what the reader is looking at. */
 let filter = { q: '', badge: -1 };
+let sort = { key: 'rank', dir: 1 };
+const expanded = new Set();
 const tbody = $('rows');
 $('nores').hidden = true;
+
+const SORT = {
+  rank: (r) => r[C.rank],
+  name: (r) => r[C.name].toLowerCase(),
+  tvl: (r) => r[C.tvl],
+  chg: (r) => r[C.chg],
+  age: (r) => r[C.age],
+  worth: (r) => r[C.worth],
+  odds: (r) => r[C.odds],
+  imp: (r) => r[C.imp],
+  farm: (r) => r[C.farm].net,
+};
+const SORT_LABEL = {
+  rank: 'rank', name: 'name', tvl: 'TVL', chg: '7-day change', age: 'age',
+  worth: 'worth', odds: 'odds', imp: 'implied value', farm: 'farm net',
+};
+const HEAD = [...$('board-table').querySelectorAll('thead th')].filter((th) => SORT[th.dataset.k]);
+for (const th of HEAD) {
+  th.classList.add('sort');
+  th.tabIndex = 0;
+  th.append(el('i', 'caret'));
+  const flip = () => {
+    if (sort.key === th.dataset.k) sort.dir = -sort.dir;
+    else sort = { key: th.dataset.k, dir: th.dataset.k === 'rank' || th.dataset.k === 'name' ? 1 : -1 };
+    draw();
+  };
+  th.onclick = flip;
+  th.onkeydown = (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); flip(); } };
+}
 
 const chipFor = (label, badge) => {
   const b = el('button', 'chip' + (badge < 0 ? ' on' : ''), label);
@@ -225,20 +316,117 @@ BADGE.forEach((b, i) => chipFor(b.toLowerCase(), i));
 $('q').oninput = (ev) => { filter.q = ev.target.value.trim().toLowerCase(); draw(); };
 $('qlink').onclick = () => { location.hash = '#/queue'; };
 
+/** The rows the current filter keeps, in the current order: the table and both exports read it. */
+function marked() {
+  const keep = R.filter((r) =>
+    (filter.badge < 0 || r[C.badge] === filter.badge) &&
+    (!filter.q || (r[C.name] + ' ' + r[C.cat] + ' ' + r[C.chain]).toLowerCase().includes(filter.q)));
+  const v = SORT[sort.key];
+  keep.sort((a, b) => {
+    const x = v(a), y = v(b);
+    if (x === null || x === undefined) return y === null || y === undefined ? a[C.rank] - b[C.rank] : 1;
+    if (y === null || y === undefined) return -1;
+    return (x < y ? -1 : x > y ? 1 : 0) * sort.dir || a[C.rank] - b[C.rank];
+  });
+  return keep;
+}
+
+const EXPORT_COLS = ['rank', 'slug', 'name', 'category', 'chain', 'tvl_usd', 'change_7d', 'age_days',
+  'badge', 'worth_usd', 'odds', 'implied_value_usd', 'rank_p10', 'rank_p90',
+  'farm_chain', 'farm_tier', 'farm_gross', 'farm_gas', 'farm_carry', 'farm_net'];
+const exportRow = (r) => [r[C.rank], r[C.slug], r[C.name], r[C.cat], r[C.chain], r[C.tvl], r[C.chg],
+  r[C.age], BADGE[r[C.badge]], r[C.worth], r[C.odds], r[C.imp], r[C.p10], r[C.p90],
+  r[C.farm].chain, r[C.farm].tier, r[C.farm].gross, r[C.farm].gas, r[C.farm].carry, r[C.farm].net];
+const csvCell = (v) => {
+  const s = v === null || v === undefined ? '' : String(v);
+  return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+};
+function download(name, text, type) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type }));
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+$('x-csv').onclick = () => {
+  const rows = marked();
+  download('token-radar-board.csv',
+    [EXPORT_COLS.join(','), ...rows.map((r) => exportRow(r).map(csvCell).join(','))].join('\n') + '\n', 'text/csv');
+};
+$('x-json').onclick = () => {
+  const rows = marked();
+  download('token-radar-board.json', JSON.stringify({
+    as_of: D.as_of, filter, sort: { key: sort.key, dir: sort.dir > 0 ? 'asc' : 'desc' },
+    rows: rows.map((r) => Object.fromEntries(EXPORT_COLS.map((k, i) => [k, exportRow(r)[i]]))),
+  }, null, 2) + '\n', 'application/json');
+};
+
+/** The state line: every filter, the sort and the count, in the reader's words. */
+function stateLine(shown) {
+  const p = $('fstate');
+  p.textContent = '';
+  p.append('showing ', el('b', '', String(shown)), ` of ${R.length} · `,
+    el('b', '', filter.badge < 0 ? 'all badges' : BADGE[filter.badge].toLowerCase()));
+  if (filter.q) p.append(' · text “', el('b', '', filter.q), '”');
+  p.append(' · sorted by ', el('b', '', `${SORT_LABEL[sort.key]} ${sort.dir > 0 ? '▲' : '▼'}`));
+  if (filter.q || filter.badge >= 0 || sort.key !== 'rank') {
+    const b = el('button', 'xbtn reset', 'reset');
+    b.onclick = () => {
+      filter = { q: '', badge: -1 };
+      sort = { key: 'rank', dir: 1 };
+      $('q').value = '';
+      for (const c of $('chips').children) c.classList.toggle('on', c === $('chips').children[0]);
+      draw();
+    };
+    p.append(' · ', b);
+  }
+}
+
+/** One row's facts, opened in place: the arithmetic, the band, the farm line and the way in. */
+function subRow(r) {
+  const f = r[C.farm];
+  const tr = el('tr', 'xrow');
+  const td = el('td');
+  td.colSpan = 9;
+  const box = el('div', 'xbox');
+  const fact = (k, v) => {
+    const d = el('div', 'xf');
+    d.append(el('i', '', k), el('span', '', v));
+    box.append(d);
+  };
+  fact('worth × odds', `${usd2(r[C.worth])} × ${r[C.odds].toFixed(6)} = ${usd2(r[C.imp])}`);
+  fact('rank band', `${r[C.p10]}–${r[C.p90]} of ${R.length}`);
+  fact('farm', `${f.chain} · ${f.tier} · gross ${usd2(f.gross)} − gas ${usd2(f.gas)} − carry ${usd2(f.carry)} = ${money(f.net)} · ${f.hold}d hold`);
+  fact('chains', (r[C.chains] || []).map((x) => x[0]).join(', ') || r[C.chain]);
+  fact('market cap', r[C.mcap] === null ? 'no token field' : usd(r[C.mcap]));
+  const open = el('button', 'xbtn', 'open the detail →');
+  open.onclick = (ev) => { ev.stopPropagation(); location.hash = '#/r/' + r[C.rank]; };
+  box.append(open);
+  td.append(box);
+  tr.append(td);
+  return tr;
+}
+
 function draw() {
+  const rows = marked();
   tbody.textContent = '';
-  let shown = 0;
   const frag = document.createDocumentFragment();
-  for (const r of R) {
-    if (filter.badge >= 0 && r[C.badge] !== filter.badge) continue;
-    if (filter.q && !(r[C.name] + ' ' + r[C.cat] + ' ' + r[C.chain]).toLowerCase().includes(filter.q)) continue;
-    shown++;
+  for (const r of rows) {
     const p = oddsOf(r);
     const f = r[C.farm];
+    const open = expanded.has(r[C.slug]);
     const tr = el('tr', 'row');
     tr.tabIndex = 0;
     const t = el('td', 'pname');
-    t.append(el('span', '', r[C.name]), el('span', 'badge ' + BADGE[r[C.badge]],
+    const xb = el('button', 'xr', open ? '▾' : '▸');
+    xb.title = open ? 'collapse this row' : 'expand this row in place';
+    xb.setAttribute('aria-expanded', open ? 'true' : 'false');
+    xb.onclick = (ev) => {
+      ev.stopPropagation();
+      if (open) expanded.delete(r[C.slug]); else expanded.add(r[C.slug]);
+      draw();
+    };
+    t.append(xb, el('span', '', r[C.name]), el('span', 'badge ' + BADGE[r[C.badge]],
       r[C.badge] === 1 ? 'OFF' : BADGE[r[C.badge]]));
     t.append(el('div', 'blurb', `${r[C.cat]} · ${r[C.chain]}`));
     const od = el('td', 'n');
@@ -264,10 +452,18 @@ function draw() {
     tr.onclick = () => { location.hash = '#/r/' + r[C.rank]; };
     tr.onkeydown = (ev) => { if (ev.key === 'Enter') location.hash = '#/r/' + r[C.rank]; };
     frag.append(tr);
+    if (open) frag.append(subRow(r));
   }
   tbody.append(frag);
-  $('nores').hidden = shown > 0;
-  $('boardcount').textContent = `${shown} of ${R.length} rows`;
+  $('nores').hidden = rows.length > 0;
+  $('boardcount').textContent = `${rows.length} of ${R.length} rows`;
+  stateLine(rows.length);
+  for (const th of HEAD) {
+    const on = th.dataset.k === sort.key;
+    th.classList.toggle('on', on);
+    th.setAttribute('aria-sort', on ? (sort.dir > 0 ? 'ascending' : 'descending') : 'none');
+    th.querySelector('.caret').textContent = on ? (sort.dir > 0 ? '▲' : '▼') : '';
+  }
 }
 draw();
 
@@ -275,7 +471,18 @@ draw();
 /* One plan arithmetic, one place: the build ships the $5,000 numbers, this runs the same sentence
  * for any cap so the slider can move them. carryAt at the shipped ticket is the shipped carry. */
 const cap = { v: F.ticket };
+const cen = (x) => Math.round(x * 100);
 const carryAt = (capUsd, hold) => Math.round(capUsd * F.tbill * hold / 365 * 100) / 100;
+
+/* The build's gas split, in integer cents: every step but the last is its rounded share and the
+ * last takes the remainder, so the eight steps sum to the chain total exactly. Rounding each
+ * share on its own is what made the steps read $3.07 against a $3.06 banner. */
+function gasCents(gas) {
+  const total = cen(gas);
+  const out = F.tx.map((t) => Math.round(total * t / F.gas_tx));
+  out[out.length - 1] = total - out.slice(0, -1).reduce((a, b) => a + b, 0);
+  return out;
+}
 
 function planAt(r, capUsd) {
   const f = r[C.farm];
@@ -283,10 +490,10 @@ function planAt(r, capUsd) {
   const carry = carryAt(capUsd, hold);
   const exposure = Math.round(capUsd * r[C.imp] / Math.max(r[C.tvl], D.floor));
   const gross = Math.round(exposure * F.drop);
-  const net = gross - f.gas - carry;
+  const net = (cen(gross) - cen(f.gas) - cen(carry)) / 100;
   return {
     cap: capUsd, hold, carry, exposure, gross, net, gas: f.gas,
-    be: exposure > 0 ? Math.round((f.gas + carry) / exposure * 10000) / 10000 : 0,
+    be: exposure > 0 ? (cen(f.gas) + cen(carry)) / exposure / 100 : 0,
     tier: net > carry ? 'farm' : net > 0 ? 'marginal' : 'skip',
   };
 }
@@ -302,19 +509,21 @@ function fill(tpl, r, p) {
   return tpl.replace(/%(\w+)%/g, (_, k) => tok[k] ?? '');
 }
 
-/* The eight steps with the build's gas split (TX over GAS_TX), the carry spent by that day, the
- * cumulative break-even it implies and the running net: the gross only lands at the exit. */
+/* The eight steps with the build's gas split, the carry spent by that day, the cumulative
+ * break-even it implies and the running net: the gross only lands at the exit. All in cents. */
 function ladderAt(r, p) {
+  const g = gasCents(p.gas);
+  const carryC = cen(p.carry);
+  const grossC = cen(p.gross);
   let cum = 0;
   return D.tpl.map((tpl, i) => {
-    const gas = Math.round(p.gas * F.tx[i] / F.gas_tx * 100) / 100;
-    cum = Math.round((cum + gas) * 100) / 100;
+    cum += g[i];
     const day = i < 5 ? 0 : i === 5 ? p.hold / 2 : p.hold;
-    const hurdle = Math.round(p.carry * day / p.hold * 100) / 100;
+    const hurdleC = Math.round(carryC * day / p.hold);
     return {
-      n: i + 1, text: fill(tpl, r, p), gas, hurdle, cum, min: F.min[i], day,
-      be: p.exposure > 0 ? (cum + hurdle) / p.exposure : 0,
-      net: Math.round(((i >= 6 ? p.gross : 0) - cum - hurdle) * 100) / 100,
+      n: i + 1, text: fill(tpl, r, p), gas: g[i] / 100, hurdle: hurdleC / 100, cum: cum / 100, min: F.min[i], day,
+      be: p.exposure > 0 ? (cum + hurdleC) / p.exposure / 100 : 0,
+      net: ((i >= 6 ? grossC : 0) - cum - hurdleC) / 100,
     };
   });
 }
@@ -462,18 +671,21 @@ function detail(rank) {
   const pt = el('table', 'local');
   const pb = el('tbody');
   const ph = el('tr');
-  ph.append(el('td', 'b', 'peer'), el('td', 'c', 'TVL'), el('td', 'c', 'curve'), el('td', 'c', 'actual'));
+  ph.append(el('td', 'b', 'peer'), el('td', 'c', 'TVL'), el('td', 'c', 'curve'), el('td', 'c', 'actual'),
+    el('td', 'c', 'odds'), el('td', 'c', 'implied'));
   pb.append(ph);
   for (const [q] of peers) {
     const tr = el('tr');
     tr.append(el('td', 'a', q[1]), el('td', 'c', usd(q[2])),
-      el('td', 'c', '×' + (q[4] / q[2]).toFixed(2)), el('td', 'c', '×' + (q[3] / q[2]).toFixed(2)));
+      el('td', 'c', '×' + (q[4] / q[2]).toFixed(2)), el('td', 'c', '×' + (q[3] / q[2]).toFixed(2)),
+      el('td', 'c', q[5].toFixed(2)), el('td', 'c', usd2(q[6])));
     pb.append(tr);
   }
   pt.append(pb);
   a3.append(pt);
   a3.append(el('p', 'note', `Each peer is left out of its own fit: its curve multiple comes from the ${P.n}-row fit ` +
-    `less that one row. The last column is what the market paid, as a multiple of TVL.`));
+    `less that one row, and its odds and implied value are the peer's own board row. The actual column is what the ` +
+    `market paid, as a multiple of TVL.`));
 
   const nf2 = el('div', 'panel');
   nf2.append(el('h3', '', 'Never farm these'));
@@ -596,6 +808,18 @@ function detail(rank) {
 /* ------------------------------------------------------------------ the farm queue */
 function queue() {
   viewQ.textContent = '';
+  let qs = { key: 'net', dir: -1 };
+  const qx = new Set();
+  const QS = {
+    rank: (o) => o.r[C.rank], name: (o) => o.r[C.name].toLowerCase(), chain: (o) => o.r[C.chain],
+    tier: (o) => ['skip', 'marginal', 'farm'].indexOf(o.q.tier),
+    exposure: (o) => o.q.exposure, gross: (o) => o.q.gross, gas: (o) => o.q.gas, carry: (o) => o.q.carry,
+    be: (o) => o.q.be, min: () => F.min.reduce((s, x) => s + x, 0), net: (o) => o.q.net,
+  };
+  const QLABEL = {
+    rank: '#', name: 'project', chain: 'chain', tier: 'tier', exposure: 'exposure', gross: 'gross',
+    gas: 'gas', carry: 'carry', be: 'break-even', min: 'hands-on min', net: 'net',
+  };
   const head = el('div', 'qhead');
   const left = el('div');
   left.append(el('h2', '', 'The farm queue'));
@@ -624,15 +848,56 @@ function queue() {
     '<colgroup><col style="width:38px"><col><col style="width:112px"><col style="width:74px">' +
     '<col style="width:84px"><col style="width:76px"><col style="width:64px"><col style="width:74px">' +
     '<col style="width:78px"><col style="width:56px"><col style="width:82px"><col style="width:92px"></colgroup>' +
-    '<thead><tr><th>#</th><th>project</th><th>chain</th><th>tier</th><th class="n">exposure</th>' +
-    '<th class="n">gross</th><th class="n">gas</th><th class="n">carry</th><th class="n">break-even</th>' +
-    '<th class="n">min</th><th class="n">net</th><th>8 steps</th></tr></thead><tbody></tbody>';
+    '<thead><tr><th data-k="rank">#</th><th data-k="name">project</th><th data-k="chain">chain</th>' +
+    '<th data-k="tier">tier</th><th class="n" data-k="exposure">exposure</th>' +
+    '<th class="n" data-k="gross">gross</th><th class="n" data-k="gas">gas</th><th class="n" data-k="carry">carry</th>' +
+    '<th class="n" data-k="be">break-even</th><th class="n" data-k="min">min</th>' +
+    '<th class="n" data-k="net">net</th><th>8 steps</th></tr></thead><tbody></tbody>';
   const tb = tbl.tBodies[0];
   wrap.append(tbl);
   const note = el('p', 'note');
   note.style.padding = '10px 13px';
   wrap.append(note);
   viewQ.append(wrap);
+  const qstate = el('p', 'fstate');
+  viewQ.insertBefore(qstate, wrap);
+  const qhead = [...tbl.querySelectorAll('thead th')].filter((th) => QS[th.dataset.k]);
+  for (const th of qhead) {
+    th.classList.add('sort');
+    th.tabIndex = 0;
+    th.append(el('i', 'caret'));
+    const flip = () => {
+      if (qs.key === th.dataset.k) qs.dir = -qs.dir;
+      else qs = { key: th.dataset.k, dir: th.dataset.k === 'rank' || th.dataset.k === 'name' || th.dataset.k === 'chain' ? 1 : -1 };
+      paint();
+    };
+    th.onclick = flip;
+    th.onkeydown = (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); flip(); } };
+  }
+
+  /** The eight steps of one row, opened under it: gas, the carry spent by that day, break-even, net. */
+  function qsub(o) {
+    const tr = el('tr', 'xrow');
+    const td = el('td');
+    td.colSpan = 12;
+    const t = el('table', 'mini qmini');
+    const hr = el('tr');
+    for (const x of ['step', 'gas', 'carry spent', 'cum. break-even', 'running net']) hr.append(el('th', '', x));
+    const thead = el('thead');
+    thead.append(hr);
+    t.append(thead);
+    const b = el('tbody');
+    for (const st of ladderAt(o.r, o.q)) {
+      const r2 = el('tr');
+      r2.append(el('td', '', String(st.n)), el('td', 'n', cents(st.gas)), el('td', 'n', cents(st.hurdle)),
+        el('td', 'n', (st.be * 100).toFixed(2) + '%'), el('td', 'n ' + cls(st.net), money(st.net)));
+      b.append(r2);
+    }
+    t.append(b);
+    td.append(t);
+    tr.append(td);
+    return tr;
+  }
 
   function paint() {
     outv.textContent = usd2(cap.v);
@@ -654,11 +919,26 @@ function queue() {
       qsum.append(d);
     }
     tb.textContent = '';
-    const top = priced.slice().sort((a, b) => b.q.net - a.q.net || a.r[C.rank] - b.r[C.rank]).slice(0, 30);
-    for (const o of top) {
+    const rows = priced.filter((o) => o.q.tier !== 'skip');
+    const v = QS[qs.key];
+    rows.sort((a, b) => {
+      const x = v(a), y = v(b);
+      return (x < y ? -1 : x > y ? 1 : 0) * qs.dir || a.r[C.rank] - b.r[C.rank];
+    });
+    for (const o of rows) {
       const { r, q } = o;
+      const open = qx.has(r[C.slug]);
       const tr = el('tr', 'r');
-      const nm = el('td', '', r[C.name]);
+      const nm = el('td', 'pname');
+      const xb = el('button', 'xr', open ? '▾' : '▸');
+      xb.title = open ? 'collapse this row' : 'expand the eight steps in place';
+      xb.setAttribute('aria-expanded', open ? 'true' : 'false');
+      xb.onclick = (ev) => {
+        ev.stopPropagation();
+        if (open) qx.delete(r[C.slug]); else qx.add(r[C.slug]);
+        paint();
+      };
+      nm.append(xb, el('span', '', r[C.name]));
       nm.title = `${r[C.cat]} · implied ${usd2(r[C.imp])}`;
       tr.append(el('td', 'rank', String(r[C.rank])), nm, el('td', '', r[C.chain]),
         el('td', 'tier ' + q.tier, q.tier), el('td', 'n', usd2(q.exposure)), el('td', 'n', usd2(q.gross)),
@@ -681,11 +961,29 @@ function queue() {
       tr.append(lad);
       tr.onclick = () => { location.hash = '#/r/' + r[C.rank]; };
       tb.append(tr);
+      if (open) tb.append(qsub(o));
     }
-    note.textContent = `Top ${top.length} of ${R.length} rows by net at the ${usd2(cap.v)} cap. Gas is the recorded ` +
-      `eleven-transaction total for the row's first chain; carry is ${(F.tbill * 100).toFixed(1)}% a year over the ` +
-      `hold. The last column's eight bars are the cumulative break-even after each step — gas first, then the ` +
-      `carry the hold has spent — so the exit bar is the drop share the plan has to beat.`;
+    note.textContent = `${rows.length} of ${R.length} rows clear their costs at the ${usd2(cap.v)} cap ` +
+      `(${farm.length} farm, ${marg.length} marginal); the ${R.length - rows.length} the plan refuses are still priced ` +
+      `on their detail pages. Gas is the recorded eleven-transaction total for the row's first chain; carry is ` +
+      `${(F.tbill * 100).toFixed(1)}% a year over the hold. The eight bars are the cumulative break-even after each ` +
+      `step — gas first, then the carry the hold has spent — so the exit bar is the drop share the plan has to beat.`;
+    qstate.textContent = '';
+    qstate.append(`showing `, el('b', '', String(rows.length)), ` of ${R.length} priced rows · sorted by `,
+      el('b', '', `${QLABEL[qs.key]} ${qs.dir > 0 ? '▲' : '▼'}`), qs.key === 'net'
+        ? ' · the queue order, best first · '
+        : ' · ', el('b', '', `${farm.length} farm / ${marg.length} marginal`));
+    if (qs.key !== 'net') {
+      const b = el('button', 'xbtn reset', 'queue order');
+      b.onclick = () => { qs = { key: 'net', dir: -1 }; paint(); };
+      qstate.append(' · ', b);
+    }
+    for (const th of qhead) {
+      const on = th.dataset.k === qs.key;
+      th.classList.toggle('on', on);
+      th.setAttribute('aria-sort', on ? (qs.dir > 0 ? 'ascending' : 'descending') : 'none');
+      th.querySelector('.caret').textContent = on ? (qs.dir > 0 ? '▲' : '▼') : '';
+    }
   }
   range.oninput = () => { cap.v = Number(range.value); paint(); };
   paint();
@@ -733,4 +1031,18 @@ $('foot-2').textContent =
   `${gapRows === 0 ? 'not one row differs' : gapRows + ' rows differ'} on worth, odds or implied value. The plan is ` +
   `the same arithmetic: ${usd(F.ticket)} a ticket, ${(F.drop * 100).toFixed(0)}% drop share, ${(F.tbill * 100).toFixed(1)}% ` +
   `carry a year, eleven recorded transactions of gas. Not investment advice.`;
+/* The seam, asserted in the page too: on every row the eight steps' gas is the chain total and
+ * the ladder's last net is the banner net, to the cent, at the shipped ticket. */
+(function seam() {
+  let bad = 0;
+  for (const r of R) {
+    const p = planAt(r, F.ticket);
+    const st = ladderAt(r, p);
+    const gas = st.reduce((a, s) => a + cen(s.gas), 0);
+    if (gas !== cen(p.gas) || cen(p.net) !== cen(r[C.farm].net) || cen(st[st.length - 1].net) !== cen(r[C.farm].net)) bad++;
+  }
+  $('foot-2').after(el('p', '', bad
+    ? `Seam: ${bad} rows where the ladder and the banner disagree by a cent.`
+    : `Seam: on all ${R.length} rows the eight steps' gas sums to the chain total and the last step's net is the banner net, to the cent.`));
+})();
 document.title = `Token Radar — ${D.counts.ranked} pre-token rows, ${D.as_of}`;

@@ -45,6 +45,10 @@ export function holdDays(p: Proto, s: Snap): number {
 export const carryAt = (cap: number, hold: number): number => Math.round(cap * TBILL * hold / 365 * 100) / 100;
 export const carryFor = (hold: number): number => carryAt(TICKET_USD, hold);
 
+/** The one rounding rule, in integer cents: dollars never accumulate a float error. */
+export const centsOf = (x: number): number => Math.round(x * 100);
+export const dollars = (c: number): number => c / 100;
+
 /** The day each step is reached: the hold starts at step 6, half of it is spent, then the exit. */
 export const stepDay = (hold: number): number[] => [0, 0, 0, 0, 0, hold / 2, hold, hold];
 
@@ -74,8 +78,9 @@ export function farmFrom(chain: string, age: number | null, tvl: number, implied
   const carry = carryFor(hold);
   const exposure = Math.round(TICKET_USD * implied / Math.max(tvl, floor));
   const gross = Math.round(exposure * drop);
-  const net = gross - gas - carry;
-  const breakEven = exposure > 0 ? (gas + carry) / exposure : 0;
+  // Net in cents: the banner, the ladder's last step and board.json read the same integer.
+  const net = dollars(centsOf(gross) - centsOf(gas) - centsOf(carry));
+  const breakEven = exposure > 0 ? dollars(centsOf(gas) + centsOf(carry)) / exposure : 0;
   const hours = 100 / 60;
   return {
     chain, gas, hold, carry, exposure, gross, net,
@@ -113,7 +118,7 @@ export function chainPricing(chains: string[], f: FarmNumbers, n = 3): ChainPric
     return {
       chain,
       gas,
-      net: Math.round((f.gross - gas - f.carry) * 100) / 100,
+      net: dollars(centsOf(f.gross) - centsOf(gas) - centsOf(f.carry)),
       break_even: f.exposure > 0 ? Math.round((gas + f.carry) / f.exposure * 10000) / 10000 : 0,
     };
   });
@@ -121,6 +126,18 @@ export function chainPricing(chains: string[], f: FarmNumbers, n = 3): ChainPric
 
 export const TX = [1, 1, 0, 2, 0, 0, 6, 1]; // 11 transactions over the plan
 export const MIN = [10, 15, 5, 20, 10, 5, 25, 10];
+
+/**
+ * The eleven transactions' gas in cents, allocated so the parts sum to the recorded total: every
+ * step but the last is its rounded share, and the last takes the remainder. Rounding each share on
+ * its own is what made the steps read $3.07 against a $3.06 chain total.
+ */
+export function stepGasCents(gas: number, tx: number[] = TX): number[] {
+  const total = centsOf(gas);
+  const out = tx.map((t) => Math.round(total * t / GAS_TX));
+  out[out.length - 1] = total - out.slice(0, -1).reduce((a, b) => a + b, 0);
+  return out;
+}
 
 /** The eight steps, tokenised: %name% %cat% %chain% %ticket% %carry% %be2% %hold% %weeks% %gross% %net% */
 export const STEP_TPL: string[] = [
@@ -152,37 +169,47 @@ export const fillStep = (tpl: string, p: Proto, f: FarmNumbers): string => {
   return tpl.replace(/%(\w+)%/g, (_, k: string) => t[k] ?? '');
 };
 
+/**
+ * The eight steps in cents: gas allocated to sum exactly to the chain total, the carry hurdle
+ * charged as the hold is spent, the running net from the same integers. The page runs this same
+ * allocation on the shipped digits, so the ladder's exit line equals the banner by construction.
+ */
+export function stepCents(f: FarmNumbers): { gas: number[]; hurdle: number[]; cum: number[]; net: number[]; be: number[] } {
+  const days = stepDay(f.hold);
+  const gas = stepGasCents(f.gas);
+  let cum = 0;
+  const cumC = gas.map((g) => (cum += g));
+  const hurdle = days.map((day) => Math.round(centsOf(f.carry) * day / f.hold));
+  const grossC = centsOf(f.gross);
+  const net = cumC.map((c, i) => (i >= 6 ? grossC : 0) - c - hurdle[i]);
+  const be = cumC.map((c, i) => (f.exposure > 0 ? Math.round((c + hurdle[i]) / f.exposure * 100) / 10000 : 0));
+  return { gas, hurdle, cum: cumC, net, be };
+}
+
 /** The eight steps, each 20-600 characters, with its gas, break-even mark and hands-on minutes. */
 export function farmPlan(s: Snap, p: Proto, f: FarmNumbers): FarmStep[] {
-  let cumulative = 0;
   const days = stepDay(f.hold);
-  return STEP_TPL.map((tpl, i) => {
-    const gas = Math.round(f.gas * TX[i] / GAS_TX * 100) / 100;
-    cumulative = Math.round((cumulative + gas) * 100) / 100;
-    const day = days[i];
-    // Carry is charged as the hold is spent, so the hurdle column rises before the exit does.
-    const hurdle = Math.round(f.carry * day / f.hold * 100) / 100;
-    return {
-      n: i + 1,
-      text: fillStep(tpl, p, f),
-      gas,
-      hurdle,
-      break_even: f.exposure > 0 ? Math.round((cumulative + hurdle) / f.exposure * 10000) / 10000 : 0,
-      cumulative,
-      minutes: MIN[i],
-      tx: TX[i],
-      day,
-      // Running net: the gross only exists once the token is sold, so early steps carry cost alone.
-      net: Math.round(((i >= 6 ? f.gross : 0) - cumulative - hurdle) * 100) / 100,
-    };
-  });
+  const sc = stepCents(f);
+  return STEP_TPL.map((tpl, i) => ({
+    n: i + 1,
+    text: fillStep(tpl, p, f),
+    gas: dollars(sc.gas[i]),
+    hurdle: dollars(sc.hurdle[i]),
+    break_even: sc.be[i],
+    cumulative: dollars(sc.cum[i]),
+    minutes: MIN[i],
+    tx: TX[i],
+    day: days[i],
+    // Running net: the gross only exists once the token is sold, so early steps carry cost alone.
+    net: dollars(sc.net[i]),
+  }));
 }
 
 export const planHours = (steps: FarmStep[]): number =>
   Math.round(steps.reduce((s, x) => s + x.minutes, 0) / 6) / 10;
 export const planTx = (steps: FarmStep[]): number => steps.reduce((s, x) => s + x.tx, 0);
 export const planGas = (steps: FarmStep[]): number =>
-  Math.round(steps.reduce((s, x) => s + x.gas, 0) * 100) / 100;
+  dollars(steps.reduce((s, x) => s + centsOf(x.gas), 0));
 
 /** Step text as board.json carries it: numbered, with its gas and hands-on time inside the step. */
 export const stepText = (st: FarmStep): string =>

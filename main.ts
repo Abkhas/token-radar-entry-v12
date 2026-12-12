@@ -21,7 +21,8 @@ import {
   catShifts, compare, design, eraSplit, fitAll, hasToken, overlap, pickLambda, score, BASE_TERMS,
 } from './lib/odds.ts';
 import type { Snap } from './lib/spec.ts';
-import { CHAIN_GAS, DROP_SHARE, GAS_TX, MAX_POSITIONS, MIN, RESERVE_USD, STEP_TPL, TBILL, TICKET_USD, TX, carryFor, gasFor } from './lib/farm.ts';
+import { CHAIN_GAS, DROP_SHARE, GAS_TX, MAX_POSITIONS, MIN, RESERVE_USD, STEP_TPL, TBILL, TICKET_USD, TX, carryFor, gasFor, planGas, stepCents } from './lib/farm.ts';
+import { heldOut } from './lib/validate.ts';
 import { buildDossier } from './vendor/makefun-board.ts';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
@@ -58,6 +59,7 @@ const cmp = compare(s, d, lambda);
 const era = eraSplit(s, d, lambda);
 const full = fitAll(s, d, lambda);
 const shifts = catShifts(s, d, full.base, full.prior);
+const held = heldOut(d, lambda, cmp.floor);
 
 const adm = admit(s);
 
@@ -84,6 +86,19 @@ if (problems.length > 0) {
 const bands = rankBands(rows);
 const rowOf = new Map(rows.map((r) => [r.slug, r]));
 const listedOnBoard = rows.filter((r) => hasToken(s.protocols.find((p) => p.slug === r.slug)!)).length;
+
+// The seam, asserted on every row: the eight steps' gas in cents sums to the chain total, and the
+// ladder's last line is the banner's net. Both sides come from stepCents, so a drift fails the build.
+for (const r of rows) {
+  const sc = stepCents(r.farm);
+  const gasC = sc.gas.reduce((a, b) => a + b, 0);
+  const last = r.steps[r.steps.length - 1];
+  const netC = Math.round(r.farm.net * 100);
+  if (planGas(r.steps) !== r.farm.gas || gasC !== Math.round(r.farm.gas * 100) || sc.net[sc.net.length - 1] !== netC || Math.round(last.net * 100) !== netC) {
+    process.stderr.write(`token radar: farm seam ${r.slug}: steps ${planGas(r.steps)} vs chain ${r.farm.gas}, ladder ${last.net} vs net ${r.farm.net}\n`);
+    process.exit(1);
+  }
+}
 
 const output = rows.map((r) => ({
   rank: r.rank,
@@ -142,7 +157,12 @@ const top40 = overlap(oddsRows, 40);
 
 // ---------------------------------------------------------------- the compact page data
 const badgeCode: Record<string, number> = { WATCH: 0, 'OFF-LIST': 1, EARLY: 2 };
-const peerRows = loo.map((p) => [p.slug, p.name, p.tvl, p.actual, p.pred]);
+// Peer rows carry the odds stage too: [slug, name, TVL, actual, curve, odds, implied].
+const peerRows = loo.map((p) => {
+  const at = d.rows.findIndex((q) => q.slug === p.slug);
+  const odds = at < 0 ? null : oddsAt(at);
+  return [p.slug, p.name, p.tvl, p.actual, p.pred, odds, odds === null ? null : Math.round(p.pred * odds)];
+});
 
 const rowData = rows.map((r) => {
   const i = d.rows.findIndex((p) => p.slug === r.slug);
@@ -210,6 +230,7 @@ const data = {
   terms,
   valueTable,
   kept,
+  held,
   farm: {
     ticket: TICKET_USD, max: MAX_POSITIONS, reserve: RESERVE_USD, drop: DROP_SHARE,
     tbill: TBILL, tx: TX, min: MIN, gas_tx: GAS_TX, gas: CHAIN_GAS,
@@ -245,7 +266,7 @@ if (gapRows !== 0 || pageTotal !== boardTotal) {
 }
 
 mkdirSync(out, { recursive: true });
-writeFileSync(join(out, 'board.json'), `${JSON.stringify({ as_of: s.as_of, source: s.source, rows: output })}\n`);
+writeFileSync(join(out, 'board.json'), `${JSON.stringify({ as_of: s.as_of, source: s.source, held_out: held, rows: output })}\n`);
 
 function copyFiles(from: string, to: string): string[] {
   if (!existsSync(from)) return [];
@@ -300,6 +321,10 @@ process.stdout.write(
     `placebo ${cmp.placebo.brier}; era ${era.auc} vs ${era.prior_auc} on ${era.test_n}\n` +
   `token radar: terms ${kept}/7 kept; top-40 overlap ${top40.overlap}/40, ${top40.moved} of ${top40.total} ranks move; ` +
     `CEX mean P shift ${shifts[0] ? shifts[0].shift : 0}\n` +
+  `token radar: held out ${held.train}/${held.test} on ${held.runs} splits: band ${held.band.lo}-${held.band.hi} ` +
+    `covers ${held.band.real} tokens vs ${held.band.pred} predicted (${held.band.pos_pct}% of all tokens in ${held.band.exp_pct}% of mass); ` +
+    `5-fold x${held.folds.repeats} ${held.folds.mean} +- ${held.folds.sd}; nested ${held.folds.nested} vs fixed ${held.folds.fixed} (picked ${held.folds.picked.join('/')}); ` +
+    `LOO kept ${held.loo.filter((x) => x.verdict === 'kept').map((x) => x.term).join(', ') || 'none'}\n` +
   `token radar: wrote board.json ${sizeOf(join(out, 'board.json'))} B, data.js ${sizeOf(join(out, 'data.js'))} B, ` +
     `dashboard (${dash.length} files, ${dashBytes()} B), screenshots (${shots.length}, ${shots.map((n) => sizeOf(join(out, 'screenshots', n))).join('/')} B), ` +
     `dossier.json ${dossier.length} B (${mm(dossier.length)}) in ${((Date.now() - t0) / 1000).toFixed(1)}s\n`,
