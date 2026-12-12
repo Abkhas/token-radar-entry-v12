@@ -18,11 +18,11 @@ import { buildBoard, boardChecks, rankBands, checksumOf, ledgerHash } from './li
 import { admit } from './lib/board.ts';
 import { fitValue, termTests, valueLOO, VALUE_KAPPA, VALUE_DELTA } from './lib/value.ts';
 import {
-  catShifts, compare, design, eraSplit, fitAll, hasToken, overlap, pickLambda, score, BASE_TERMS,
+  catShifts, compare, design, fitAll, hasToken, overlap, pickLambda, score, BASE_TERMS,
 } from './lib/odds.ts';
 import type { Snap } from './lib/spec.ts';
 import { CHAIN_GAS, DROP_SHARE, GAS_TX, MAX_POSITIONS, MIN, RESERVE_USD, STEP_TPL, TBILL, TICKET_USD, TX, carryFor, gasFor, planGas, stepCents } from './lib/farm.ts';
-import { heldOut } from './lib/validate.ts';
+import { heldOut, HELD_RUNS } from './lib/validate.ts';
 import { buildDossier } from './vendor/makefun-board.ts';
 
 const here = fileURLToPath(new URL('.', import.meta.url));
@@ -56,10 +56,9 @@ const loo = valueLOO(s);
 const d = design(s);
 const { lambda, curve } = pickLambda(s, d);
 const cmp = compare(s, d, lambda);
-const era = eraSplit(s, d, lambda);
 const full = fitAll(s, d, lambda);
 const shifts = catShifts(s, d, full.base, full.prior);
-const held = heldOut(d, lambda, cmp.floor);
+const held = heldOut(d, lambda, cmp.floor, HELD_RUNS, loo);
 
 const adm = admit(s);
 
@@ -84,6 +83,10 @@ if (problems.length > 0) {
 }
 
 const bands = rankBands(rows);
+// The measured value band: residual quantile multipliers applied to the implied value.
+const bm = held.sig.mult;
+const bandOf = (imp: number): number[] =>
+  [Math.round(imp * bm.lo50), Math.round(imp * bm.hi50), Math.round(imp * bm.lo80), Math.round(imp * bm.hi80)];
 const rowOf = new Map(rows.map((r) => [r.slug, r]));
 const listedOnBoard = rows.filter((r) => hasToken(s.protocols.find((p) => p.slug === r.slug)!)).length;
 
@@ -112,6 +115,10 @@ const output = rows.map((r) => ({
   value_usd: r.value_usd,
   launch_odds: r.odds,
   implied_value_usd: r.implied_value_usd,
+  implied_p25_usd: bandOf(r.implied_value_usd)[0],
+  implied_p75_usd: bandOf(r.implied_value_usd)[1],
+  implied_p10_usd: bandOf(r.implied_value_usd)[2],
+  implied_p90_usd: bandOf(r.implied_value_usd)[3],
   rank_p10: bands.get(r.slug)![0],
   rank_p90: bands.get(r.slug)![1],
   age_days: r.age_days,
@@ -157,11 +164,11 @@ const top40 = overlap(oddsRows, 40);
 
 // ---------------------------------------------------------------- the compact page data
 const badgeCode: Record<string, number> = { WATCH: 0, 'OFF-LIST': 1, EARLY: 2 };
-// Peer rows carry the odds stage too: [slug, name, TVL, actual, curve, odds, implied].
+// Peer rows carry the odds stage too: [slug, name, category, TVL, actual, curve, odds, implied].
 const peerRows = loo.map((p) => {
   const at = d.rows.findIndex((q) => q.slug === p.slug);
   const odds = at < 0 ? null : oddsAt(at);
-  return [p.slug, p.name, p.tvl, p.actual, p.pred, odds, odds === null ? null : Math.round(p.pred * odds)];
+  return [p.slug, p.name, p.cat, p.tvl, p.actual, p.pred, odds, odds === null ? null : Math.round(p.pred * odds)];
 });
 
 const rowData = rows.map((r) => {
@@ -180,6 +187,7 @@ const rowData = rows.map((r) => {
     r.rank,
     r.farm,
     r.chains.slice(0, 3).map((c) => [c, gasFor(c)]),
+    ...bandOf(r.implied_value_usd),
   ];
 });
 
@@ -219,12 +227,16 @@ const data = {
     offsets: fit.offsets.map((o) => [o.category, o.offset, o.n]),
     excluded: fit.excluded.map((o) => [o.category, o.offset, o.n]),
     blocks: blocks.map((b) => [b.name, b.coef, b.two_fold_rmse, b.walk_miss, b.delta_walk, b.verdict]),
+    band: {
+      mult: bm, cover: held.sig.cover, coverHalf: held.sig.coverHalf, half: held.sig.half, n: held.sig.n,
+      sd_v: held.sig.sd_v, sd_odds: held.sig.sd_odds, sd_odds_p: held.sig.sd_odds_p,
+    },
   },
   odds: {
     lambda, curve, terms: BASE_TERMS as unknown as string[], cols: d.names, cats: d.cats,
     intercept, coef: full.prior.coef.slice(1),
     base_intercept: full.base.coef[0], base_coef: full.base.coef.slice(1),
-    cmp, era, shifts, overlap: top40,
+    cmp, shifts, overlap: top40,
     n: d.rows.length, pos: d.y.reduce((a, b) => a + b, 0),
   },
   terms,
@@ -318,13 +330,15 @@ process.stdout.write(
   `token radar: odds lambda ${lambda} (${curve.map(([l, v]) => l + ':' + v).join(' ')}); ` +
     `base Brier ${cmp.base.brier} AUC ${cmp.base.auc} -> prior ${cmp.prior.brier} AUC ${cmp.prior.auc} ` +
     `(delta ${cmp.delta_brier} +- ${cmp.se}, ${cmp.wins}/${cmp.runs} splits, floor ${cmp.floor}); ` +
-    `placebo ${cmp.placebo.brier}; era ${era.auc} vs ${era.prior_auc} on ${era.test_n}\n` +
+    `placebo ${cmp.placebo.brier}; era ${held.era.map((e) => e.cut.slice(0, 4) + ' ' + e.base + '/' + e.prior).join(' ')}\n` +
   `token radar: terms ${kept}/7 kept; top-40 overlap ${top40.overlap}/40, ${top40.moved} of ${top40.total} ranks move; ` +
     `CEX mean P shift ${shifts[0] ? shifts[0].shift : 0}\n` +
   `token radar: held out ${held.train}/${held.test} on ${held.runs} splits: band ${held.band.lo}-${held.band.hi} ` +
     `covers ${held.band.real} tokens vs ${held.band.pred} predicted (${held.band.pos_pct}% of all tokens in ${held.band.exp_pct}% of mass); ` +
     `5-fold x${held.folds.repeats} ${held.folds.mean} +- ${held.folds.sd}; nested ${held.folds.nested} vs fixed ${held.folds.fixed} (picked ${held.folds.picked.join('/')}); ` +
-    `LOO kept ${held.loo.filter((x) => x.verdict === 'kept').map((x) => x.term).join(', ') || 'none'}\n` +
+    `LOO kept ${held.loo.filter((x) => x.verdict === 'kept').map((x) => x.term).join(', ') || 'none'}; ` +
+    `slope ${held.calib.slope} ECE ${held.calib.ece}; value band x${bm.lo50}-${bm.hi50}/${bm.lo80}-${bm.hi80} ` +
+    `covers ${held.sig.half.p50}%/${held.sig.half.p80}% (shipped ${held.sig.cover.p50}%/${held.sig.cover.p80}%, on the half ${held.sig.coverHalf.p50}%/${held.sig.coverHalf.p80}%), sd_v ${held.sig.sd_v} sd_odds ${held.sig.sd_odds}\n` +
   `token radar: wrote board.json ${sizeOf(join(out, 'board.json'))} B, data.js ${sizeOf(join(out, 'data.js'))} B, ` +
     `dashboard (${dash.length} files, ${dashBytes()} B), screenshots (${shots.length}, ${shots.map((n) => sizeOf(join(out, 'screenshots', n))).join('/')} B), ` +
     `dossier.json ${dossier.length} B (${mm(dossier.length)}) in ${((Date.now() - t0) / 1000).toFixed(1)}s\n`,

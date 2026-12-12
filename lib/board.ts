@@ -103,8 +103,17 @@ export function admit(s: Snap): Admission {
   };
 }
 
-/** 200 seeded refits: value log-residual SD 0.18, odds SD 0.02. Report-only rank ranges. */
-export function rankBands(rows: { slug: string; value_usd: number; odds: number }[]): Map<string, [number, number]> {
+/**
+ * 200 seeded refits at the measured spreads, not at a round number: the value
+ * log-residual SD and the odds SD come from lib/validate.ts. This is a rank
+ * range and nothing else - a rank is not a dollar interval, and the dollar
+ * interval is carried separately (see the value band in main.ts).
+ */
+export function rankBands(
+  rows: { slug: string; value_usd: number; odds: number }[],
+  sigmaV = 0.18,
+  sigmaO = 0.02,
+): Map<string, [number, number]> {
   const random = lcg(20261114);
   const gauss = (): number => {
     const u = Math.max(random(), 1e-12), v = random();
@@ -114,7 +123,7 @@ export function rankBands(rows: { slug: string; value_usd: number; odds: number 
   for (let draw = 0; draw < 200; draw++) {
     const scored = rows.map((r) => ({
       slug: r.slug,
-      score: r.value_usd * Math.exp(0.18 * gauss()) * Math.min(0.999, Math.max(0.001, r.odds + 0.02 * gauss())),
+      score: r.value_usd * Math.exp(sigmaV * gauss()) * Math.min(0.999, Math.max(0.001, r.odds + sigmaO * gauss())),
     }));
     scored.sort((a, b) => b.score - a.score || a.slug.localeCompare(b.slug));
     scored.forEach((r, i) => samples.get(r.slug)!.push(i + 1));

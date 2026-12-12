@@ -2,9 +2,10 @@
  *
  * Each row in data.js is a tuple, in this order:
  *   0 slug  1 name  2 category  3 first chain  4 TVL  5 7-day change (or null)  6 age in days
- *   7 badge (0 WATCH, 1 OFF-LIST, 2 EARLY)  8 worth  9 odds  10 implied  11-12 rank band
+ *   7 badge (0 WATCH, 1 OFF-LIST, 2 EARLY)  8 worth  9 odds  10 implied  11-12 rank range
  *  13 market cap (or null)  14 ln TVL  15 the eleven contributions  16 base-stage odds
  *  17 z  18 rank  19 farm numbers  20 up to three chains with their gas
+ *  21-24 the measured value band around implied: P25, P75, P10, P90
  *
  * One rounding rule, written once and run by the board, this page and the dossier:
  *
@@ -33,7 +34,7 @@ const el = (tag, cls, txt) => {
 const C = {
   slug: 0, name: 1, cat: 2, chain: 3, tvl: 4, chg: 5, age: 6, badge: 7, worth: 8, odds: 9,
   imp: 10, p10: 11, p90: 12, mcap: 13, ln: 14, contrib: 15, base: 16, z: 17, rank: 18, farm: 19,
-  chains: 20,
+  chains: 20, b25: 21, b75: 22, b10: 23, b90: 24,
 };
 const R = D.rows;
 const F = D.farm;
@@ -155,8 +156,10 @@ $('m-build').textContent = 'v' + D.v + ' · ' + D.tag;
 /* ------------------------------------------------------------------ evidence */
 const LABEL = {
   ln_tvl: 'ln TVL', ln_age: 'ln age', growth: '7-day growth', ln_chains: 'chain count',
-  cat_prior: 'category prior', placebo: 'placebo',
+  watch: 'watchlist', undated: 'undated', cat_prior: 'category prior', placebo: 'placebo',
+  cat_block: 'category block',
 };
+const labelOf = (t) => LABEL[t] ?? pretty(t);
 (function evidence() {
   const e = O.cmp;
   const kpi = (k, v, s) => {
@@ -175,11 +178,15 @@ const LABEL = {
       el('td', 'n', `${t.wins}/${t.runs}`), el('td', 'v v-' + t.verdict, t.verdict));
     tb.append(tr);
   }
+  const cat = e.terms.find((t) => t.term === 'cat_prior');
+  const growth = e.terms.find((t) => t.term === 'growth');
   $('odds-note').textContent =
     `A term ships when its mean delta clears the ${e.floor.toFixed(4)} noise floor and it wins 60% of the splits; ` +
     `the sham column lands at ${e.placebo.brier.toFixed(4)} against a ${e.base.brier.toFixed(4)} base, inside the floor. ` +
-    `On a calendar split — train before ${O.era.cut}, test after — AUC is ${O.era.prior_auc.toFixed(3)} with the prior ` +
-    `and ${O.era.auc.toFixed(3)} without, over ${O.era.test_n} rows, so part of the random-split level is era while the ordering transfers.`;
+    `The rule is applied to the one block this entry adds: the category block ships at ${p4(cat.d_brier)} Brier and ` +
+    `${cat.wins}/${e.runs} splits. The six population terms are in the design by construction, not by that test: ` +
+    `7-day growth is the weakest of them (${p4(growth.d_brier)} Brier, ${growth.wins}/${e.runs} splits), so it is read ` +
+    `at the odds stage only, and the cap curve rejects it too (×${P.walk_miss}). The calendar cuts are in the held-out block below.`;
 
   const vt = $('tbl-value').tBodies[0];
   for (const [name, miss, dmiss, , verdict] of D.valueTable) {
@@ -220,6 +227,16 @@ function heldBlock() {
   box.append(head, el('p', '',
     `P25–P75 odds ${B.lo.toFixed(2)}–${B.hi.toFixed(2)}: ${B.n} rows, real ${pct(B.real)} vs predicted ${pct(B.pred)}; ` +
     `that band holds ${B.pos_pct}% of the tokens on ${B.exp_pct}% of the predicted mass.`));
+  const S = P.band;
+  const H2 = H.calib;
+  box.append(el('p', 'fnote',
+    `Value band: ${S.n} priced rows, each a leave-one-out worth times its odds. The residual spread is ${S.sd_v} in ln. ` +
+    `The shipped rank range (0.18 ln on worth, 0.02 on odds) covers ${S.cover.p50}% at a nominal 50% and ${S.cover.p80}% at 80% ` +
+    `(${S.coverHalf.p50}% / ${S.coverHalf.p80}% on the measurement half) - a rank range is not a dollar interval. ` +
+    `The band each row carries uses multipliers ×${S.mult.lo50}–×${S.mult.hi50} at 50% and ×${S.mult.lo80}–×${S.mult.hi80} at 80%, ` +
+    `taken from the residual quantiles of one half of the rows and measured on the other: ${S.half.p50}% and ${S.half.p80}%. ` +
+    `The odds half is the weaker one: across the ${H.runs} refits the odds logit moves by ${S.sd_odds} (about ${S.sd_odds_p} in probability at p = .5), ` +
+    `against a value residual of ${S.sd_v}.`));
 
   const cal = el('table', 'mini');
   const ch = el('tr');
@@ -235,6 +252,13 @@ function heldBlock() {
   }
   cal.append(cb);
   box.append(el('i', 'mcap', 'deciles · every tenth of the test rows'), cal);
+  const below = H.cal.map((c, i) => [i + 1, c.gap]).filter((x) => x[1] < 0).map((x) => x[0]);
+  const above = H.cal.map((c, i) => [i + 1, c.gap]).filter((x) => x[1] > 0).map((x) => x[0]);
+  box.append(el('p', 'fnote',
+    `Calibration: slope ${H2.slope_decile.toFixed(2)} on the decile points (${H2.slope.toFixed(2)} on the rows themselves), ` +
+    `intercept ${H2.intercept.toFixed(2)}, ECE ${H2.ece.toFixed(3)} equal-width (${H2.ece_decile.toFixed(3)} over the deciles). ` +
+    `A slope above 1 means the odds are too flat, not too sharp; deciles ${below.join(', ')} land below the predicted rate ` +
+    `and ${above.join(', ')} above. The top decile's realised rate is 100%, so its logit is the 0.999 clamp.`));
 
   const loo = el('table', 'mini');
   const lh = el('tr');
@@ -245,7 +269,7 @@ function heldBlock() {
   const lb = el('tbody');
   for (const t of H.loo) {
     const tr = el('tr');
-    tr.append(el('td', '', LABEL[t.term] ?? t.term), el('td', 'n', sgn(t.d_brier, 4)),
+    tr.append(el('td', '', labelOf(t.term)), el('td', 'n', sgn(t.d_brier, 4)),
       el('td', 'n', sgn(t.d_auc, 4)), el('td', 'n', `${t.wins}/${H.runs}`),
       el('td', 'v v-' + t.verdict, t.verdict));
     lb.append(tr);
@@ -256,10 +280,27 @@ function heldBlock() {
   box.append(el('p', 'fnote',
     `${F.repeats}×${F.k}-fold ${F.mean.toFixed(4)} ± ${F.sd.toFixed(4)}; nested λ ${F.nested.toFixed(4)} ` +
     `vs fixed ${F.fixed.toFixed(4)} on the same folds (picked ${F.picked.join(' / ')}).`));
-  const era = O.era;
+  const et = el('table', 'mini');
+  const eh = el('tr');
+  for (const h of ['cut', 'train', 'test', 'base AUC', 'prior AUC']) eh.append(el('th', '', h));
+  const eth = el('thead');
+  eth.append(eh);
+  et.append(eth);
+  const eb = el('tbody');
+  for (const x of H.era) {
+    const tr = el('tr');
+    tr.append(el('td', '', x.cut), el('td', 'n', String(x.train)), el('td', 'n', String(x.test)),
+      el('td', 'n', x.base.toFixed(4)), el('td', 'n', x.prior.toFixed(4)));
+    eb.append(tr);
+  }
+  et.append(eb);
+  box.append(el('i', 'mcap', 'era walk-forward · fit before the cut, score after'), et);
+  const ahead = H.era.filter((x) => x.prior > x.base).length;
+  const behind = H.era.filter((x) => x.prior <= x.base).map((x) => x.cut.slice(0, 4));
   box.append(el('p', 'fnote',
-    `Era walk-forward: ${era.prior_auc.toFixed(3)} with the prior vs ${era.auc.toFixed(3)} without, over ${era.test_n} rows after ${era.cut}. ` +
-    `Both designs drop after the cut, so part of the level is era; the ordering is what transfers.`));
+    `All ${H.era.length} calendar cuts: the prior is above the base at ${ahead} of ${H.era.length}. Read across the rows, not one row - ` +
+    `${behind.length ? 'the ' + behind.join(', ') + ' cut puts the prior below the base, so ' : ''}the level is era-dependent and not monotone. ` +
+    `The random-split number above is the headline; these cuts are the walk-forward context for it.`));
   return box;
 }
 
@@ -332,10 +373,11 @@ function marked() {
 }
 
 const EXPORT_COLS = ['rank', 'slug', 'name', 'category', 'chain', 'tvl_usd', 'change_7d', 'age_days',
-  'badge', 'worth_usd', 'odds', 'implied_value_usd', 'rank_p10', 'rank_p90',
+  'badge', 'worth_usd', 'odds', 'implied_value_usd', 'implied_p25_usd', 'implied_p75_usd',
+  'implied_p10_usd', 'implied_p90_usd', 'rank_p10', 'rank_p90',
   'farm_chain', 'farm_tier', 'farm_gross', 'farm_gas', 'farm_carry', 'farm_net'];
 const exportRow = (r) => [r[C.rank], r[C.slug], r[C.name], r[C.cat], r[C.chain], r[C.tvl], r[C.chg],
-  r[C.age], BADGE[r[C.badge]], r[C.worth], r[C.odds], r[C.imp], r[C.p10], r[C.p90],
+  r[C.age], BADGE[r[C.badge]], r[C.worth], r[C.odds], r[C.imp], r[C.b25], r[C.b75], r[C.b10], r[C.b90], r[C.p10], r[C.p90],
   r[C.farm].chain, r[C.farm].tier, r[C.farm].gross, r[C.farm].gas, r[C.farm].carry, r[C.farm].net];
 const csvCell = (v) => {
   const s = v === null || v === undefined ? '' : String(v);
@@ -395,7 +437,8 @@ function subRow(r) {
     box.append(d);
   };
   fact('worth × odds', `${usd2(r[C.worth])} × ${r[C.odds].toFixed(6)} = ${usd2(r[C.imp])}`);
-  fact('rank band', `${r[C.p10]}–${r[C.p90]} of ${R.length}`);
+  fact('rank range', `${r[C.p10]}–${r[C.p90]} of ${R.length} · a rank, not a dollar interval`);
+  fact('value band', `50% ${usd2(r[C.b25])}–${usd2(r[C.b75])} · 80% ${usd2(r[C.b10])}–${usd2(r[C.b90])}`);
   fact('farm', `${f.chain} · ${f.tier} · gross ${usd2(f.gross)} − gas ${usd2(f.gas)} − carry ${usd2(f.carry)} = ${money(f.net)} · ${f.hold}d hold`);
   fact('chains', (r[C.chains] || []).map((x) => x[0]).join(', ') || r[C.chain]);
   fact('market cap', r[C.mcap] === null ? 'no token field' : usd(r[C.mcap]));
@@ -562,7 +605,7 @@ function detail(rank) {
     d.append(el('div', 'k', k), el('div', 'v', v), el('div', 's', s));
     g.append(d);
   };
-  cell('implied value', usd2(imp), `rank band ${r[C.p10]}–${r[C.p90]}`);
+  cell('implied value', usd2(imp), `50% ${usd2(r[C.b25])}–${usd2(r[C.b75])} · rank range ${r[C.p10]}–${r[C.p90]}`);
   cell('worth if listed', usd2(w), `category multiple ×${(w / Math.max(r[C.tvl], 1)).toFixed(2)}`);
   cell('odds', pct(p, 1), `base stage ${pct(baseOdds(r), 1)} without the category block`);
   cell('7-day TVL', r[C.chg] === null ? '—' : sgn(r[C.chg], 1) + '%',
@@ -663,29 +706,48 @@ function detail(rank) {
   /* 5 — peers and the never-farm roll */
   const a3 = el('div', 'panel');
   a3.append(el('h3', '', 'Neighbours on the cap curve'));
-  const peers = D.peers
-    .filter((q) => q[0] !== r[C.slug])
-    .map((q) => [q, Math.abs(Math.log(q[2]) - Math.log(r[C.tvl]))])
-    .sort((x, y) => x[1] - y[1])
-    .slice(0, 7);
+  // The same rule the build uses: eight nearest in the same category plus six nearest overall.
+  const near = (q) => Math.abs(Math.log(q[3] + 1) - Math.log(r[C.tvl] + 1));
+  const rest = D.peers.filter((q) => q[0] !== r[C.slug]);
+  const byNear = [...rest].sort((x, y) => near(x) - near(y) || x[0].localeCompare(y[0]));
+  const catRows = rest.filter((q) => q[2] === r[C.cat]).sort((x, y) => near(x) - near(y) || x[0].localeCompare(y[0])).slice(0, 8);
+  const tag = new Map();
+  const shown = [];
+  for (const q of catRows) { if (!tag.has(q[0])) { tag.set(q[0], 'category'); shown.push(q); } }
+  for (const q of byNear.slice(0, 6)) {
+    if (!tag.has(q[0])) { tag.set(q[0], 'nearest'); shown.push(q); } else tag.set(q[0], 'both');
+  }
   const pt = el('table', 'local');
+  pt.style.maxWidth = '100%';
   const pb = el('tbody');
   const ph = el('tr');
   ph.append(el('td', 'b', 'peer'), el('td', 'c', 'TVL'), el('td', 'c', 'curve'), el('td', 'c', 'actual'),
     el('td', 'c', 'odds'), el('td', 'c', 'implied'));
   pb.append(ph);
-  for (const [q] of peers) {
+  for (const q of shown) {
     const tr = el('tr');
-    tr.append(el('td', 'a', q[1]), el('td', 'c', usd(q[2])),
-      el('td', 'c', '×' + (q[4] / q[2]).toFixed(2)), el('td', 'c', '×' + (q[3] / q[2]).toFixed(2)),
-      el('td', 'c', q[5].toFixed(2)), el('td', 'c', usd2(q[6])));
+    tr.append(el('td', 'a', `${q[1]} · ${tag.get(q[0])}`), el('td', 'c', '$' + nf(q[3])),
+      el('td', 'c', '×' + (q[5] / q[3]).toFixed(2)), el('td', 'c', '×' + (q[4] / q[3]).toFixed(2)),
+      el('td', 'c', q[6] === null ? '—' : q[6].toFixed(6)), el('td', 'c', q[7] === null ? '—' : usd2(q[7])));
     pb.append(tr);
   }
   pt.append(pb);
   a3.append(pt);
+  const withOdds = shown.filter((q) => q[6] !== null);
+  const top = withOdds.reduce((m, q) => (m === null || q[6] > m[6] ? q : m), null);
+  const catOdds = catRows.filter((q) => q[6] !== null && q[6] !== undefined).sort((a, b) => b[6] - a[6]);
+  const beats = catOdds.filter((q) => q[6] > r[C.odds]).length;
+  const first = byNear.find((q) => q[7] !== null);
+  const ratio = first ? r[C.imp] / first[7] : null;
+  const drivers = O.cols.map((n, i) => [n, r[C.contrib][i]]).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 2);
   a3.append(el('p', 'note', `Each peer is left out of its own fit: its curve multiple comes from the ${P.n}-row fit ` +
     `less that one row, and its odds and implied value are the peer's own board row. The actual column is what the ` +
-    `market paid, as a multiple of TVL.`));
+    `market paid, as a multiple of TVL. ` +
+    `This row's odds ${r[C.odds].toFixed(6)} are ${beats === 0 ? 'the highest of its' : `below ${beats} of its`} ${catOdds.length} priced same-category peers ` +
+    `${catOdds.length > 1 ? `(next ${catOdds[1][6].toFixed(6)})` : ''}, and the nearest-TVL peer ${first[1]} sits at ${first[6].toFixed(6)}. ` +
+    `The highest odds shown is ${top[1]} at ${top[6].toFixed(6)}${top === first ? '' : ', further out in TVL'}. ` +
+    `Its implied ${usd2(r[C.imp])} is ${ratio.toFixed(2)}× that of ${first[1]} (${usd2(first[7])} at $${nf(first[3])} TVL). ` +
+    `The two largest contributions to z are ${drivers.map(([n, v]) => `${labelOf(n)} ${v.toFixed(4)}`).join(' and ')}.`));
 
   const nf2 = el('div', 'panel');
   nf2.append(el('h3', '', 'Never farm these'));

@@ -252,6 +252,7 @@ export function valueOf(fit: ValueFit, p: Proto): number {
 export interface PeerRow {
   slug: string;
   name: string;
+  cat: string;
   tvl: number;
   actual: number;
   pred: number;
@@ -282,16 +283,35 @@ export function valueLOO(s: Snap): PeerRow[] {
     if (rs.length >= VALUE_MIN_N) off = rs.reduce((a, b) => a + b, 0) / rs.length * shrinkOf(rs.length);
     const pred = Math.round(Math.exp(beta[0] + beta[1] * Math.log(p.tvl_usd + 1) + off));
     const actual = p.mcap_usd as number;
-    return { slug: p.slug, name: p.name, tvl: p.tvl_usd, actual, pred, miss: Math.round(pred / actual * 100) / 100 };
+    return { slug: p.slug, name: p.name, cat: p.category ?? 'Unknown', tvl: p.tvl_usd, actual, pred, miss: Math.round(pred / actual * 100) / 100 };
   });
 }
 
-/** The four nearest priced rows by log TVL, the peers the detail view shows against a target. */
-export function pricedPeers(loo: PeerRow[], target: { slug: string; tvl_usd: number }, n = 4): PeerRow[] {
+/**
+ * The nearest priced rows by log TVL, the peers the detail view shows against a target:
+ * the closest `nCat` in the same category plus the closest `nNear` overall, deduplicated,
+ * category peers first. Both lists are ordered by |ln TVL difference|, then slug.
+ */
+export function pricedPeers(
+  loo: PeerRow[],
+  target: { slug: string; tvl_usd: number; category: string },
+  nCat = 8,
+  nNear = 6,
+): PeerRow[] {
   const lt = Math.log(target.tvl_usd + 1);
-  return loo.filter((p) => p.slug !== target.slug)
-    .sort((a, b) => Math.abs(Math.log(a.tvl + 1) - lt) - Math.abs(Math.log(b.tvl + 1) - lt) || a.slug.localeCompare(b.slug))
-    .slice(0, n);
+  const near = (a: PeerRow, b: PeerRow): number =>
+    Math.abs(Math.log(a.tvl + 1) - lt) - Math.abs(Math.log(b.tvl + 1) - lt) || a.slug.localeCompare(b.slug);
+  const rest = loo.filter((p) => p.slug !== target.slug);
+  const out: PeerRow[] = [];
+  const seen = new Set<string>();
+  for (const p of rest.filter((p) => p.cat === target.category).sort(near).slice(0, nCat)) {
+    seen.add(p.slug);
+    out.push(p);
+  }
+  for (const p of [...rest].sort(near).slice(0, nNear)) {
+    if (!seen.has(p.slug)) out.push(p);
+  }
+  return out;
 }
 
 
