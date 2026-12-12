@@ -423,6 +423,7 @@ $('board-table').hidden = liveOn;
 $('live-list').hidden = !liveOn;
 $('chips').hidden = liveOn;
 $('rbar').hidden = liveOn;
+$('rp-sort').classList.toggle('on', sort.key === 'perhour');
 for (const id of ['x-csv', 'x-json']) $(id).hidden = liveOn;
 if (liveOn) {
 $('fstate').textContent = 'Token live: these already trade and are not ranked. Market cap is a fact where reported, not a model.';
