@@ -648,7 +648,6 @@ viewD.append(pl);
 const ch = el('div', 'panel');
 ch.append(el('h3', '', 'The same plan on three chains'));
 const cht = el('table', 'local');
-cht.style.maxWidth = '100%';
 cht.innerHTML = '<thead><tr><td class="b">chain</td><td class="c">gas</td><td class="c">gas / gross</td>' +
 '<td class="c">net</td><td class="c">verdict</td></tr></thead><tbody></tbody>';
 const chb = cht.tBodies[0];
@@ -677,7 +676,6 @@ for (const q of byNear.slice(0, 6)) {
 if (!tag.has(q[0])) { tag.set(q[0], 'nearest'); shown.push(q); } else tag.set(q[0], 'both');
 }
 const pt = el('table', 'local');
-pt.style.maxWidth = '100%';
 const pb = el('tbody');
 const hr = el('tr');
 hr.append(el('td', 'b', 'peer'), el('td', 'c', 'TVL'), el('td', 'c', 'curve'), el('td', 'c', 'actual'),
@@ -705,7 +703,6 @@ a3.append(el('p', 'note', `Each peer is left out of its own fit: its curve multi
 const mg = el('div', 'panel');
 mg.append(el('h3', '', 'Closest marginals'));
 const mt = el('table', 'local');
-mt.style.maxWidth = '100%';
 const mb = el('tbody');
 const mh = el('tr');
 mh.append(el('td', 'b', 'rank'), el('td', 'b', 'row'), el('td', 'c', 'odds'), el('td', 'c', 'Δ odds'), el('td', 'c', 'implied'));
@@ -727,7 +724,6 @@ mg.append(el('p', 'note',
 const nf2 = el('div', 'panel');
 nf2.append(el('h3', '', 'Never farm these'));
 const nt = el('table', 'local');
-nt.style.maxWidth = '100%';
 nt.innerHTML = '<thead><tr><td class="b">row</td><td class="c">chain</td><td class="c">gross</td>' +
 '<td class="c">gas + carry</td><td class="c">net</td></tr></thead><tbody></tbody>';
 const nb = nt.tBodies[0];
@@ -737,9 +733,7 @@ nf2.append(nn);
 const row3 = el('div', 'dcols');
 row3.append(a3, mg);
 viewD.append(row3);
-const row4 = el('div');
-row4.append(nf2);
-viewD.append(row4);
+viewD.append(nf2);
 function paint() {
 const q = planAt(r, cap.v);
 outv.textContent = usd2(q.cap);
