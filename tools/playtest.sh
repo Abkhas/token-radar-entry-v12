@@ -4,7 +4,7 @@
 # Usage: bash tools/playtest.sh [widths...]   (default 390 768 1440)
 # Needs: out/ built (node main.ts), Chrome. Set CHROME to override the browser path.
 set -e
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+ROOT="$(cd "$(dirname "$0")/.." && pwd -W)"
 WIDTHS="${*:-390 768 1440}"
 CHROME="${CHROME:-/c/Program Files/Google/Chrome/Application/chrome.exe}"
 WORK="$ROOT/tmp/play"
@@ -17,7 +17,7 @@ for W in $WIDTHS; do
   "$CHROME" --headless=new --disable-gpu --hide-scrollbars --force-device-scale-factor=1 \
     --window-size="$W,1600" --virtual-time-budget=6000 --enable-logging=stderr --v=0 \
     --screenshot="$WORK/pt-$W.png" \
-    "file://$WORK/index.html" 2>&1 | grep -E "PT |Uncaught|ERROR:CONSOLE" | sed 's/.*CONSOLE[^"]*"//; s/", source.*//' | head -40
+    "file:///$WORK/index.html" 2>&1 | grep -E "PT |Uncaught|ERROR:CONSOLE" | sed 's/.*CONSOLE[^"]*"//; s/", source.*//' | head -40
 done
 for R in '#/r/2' '#/q/lending'; do
   for W in 390 1440; do
@@ -25,7 +25,7 @@ for R in '#/r/2' '#/q/lending'; do
     "$CHROME" --headless=new --disable-gpu --hide-scrollbars --force-device-scale-factor=1 \
       --window-size="$W,1600" --virtual-time-budget=6000 --enable-logging=stderr --v=0 \
       --screenshot="$WORK/pt-route.png" \
-      "file://$WORK/index.html$R" 2>&1 | grep -E "PT vw|PT past-right|PT zero-width|Uncaught|ERROR:CONSOLE" | sed 's/.*CONSOLE[^"]*"//; s/", source.*//' | head -6
+      "file:///$WORK/index.html$R" 2>&1 | grep -E "PT vw|PT past-right|PT zero-width|Uncaught|ERROR:CONSOLE" | sed 's/.*CONSOLE[^"]*"//; s/", source.*//' | head -6
   done
 done
 echo done
