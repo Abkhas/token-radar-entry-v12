@@ -7,111 +7,96 @@
 <link rel="stylesheet" href="app.css">
 </head>
 <body class="board-open">
-
 <header class="top">
-  <div class="brand">
-    <div class="mark">TR</div>
-    <div class="brandtext">
-      <h1>Token Radar <span class="tag">criteria-first</span></h1>
-      <p class="sub">Every pre-token project the sealed snapshot covers, ranked by the value its TVL could
-      support times the odds that a token exists — and every one of those numbers written out so it can be
-      re-run on this page.</p>
-    </div>
-  </div>
-  <dl class="meta">
-    <div><dt>snapshot</dt><dd id="m-asof">—</dd></div>
-    <div><dt>source</dt><dd id="m-src">—</dd></div>
-    <div><dt>build</dt><dd id="m-build">—</dd></div>
-  </dl>
+<div class="brand">
+<div class="mark">TR</div>
+<div class="brandtext">
+<h1>Token Radar <span class="tag">criteria-first</span></h1>
+<p class="sub">Every pre-token project the sealed snapshot covers, ranked by the value its TVL could
+support times the odds that a token exists — and every one of those numbers written out so it can be
+re-run on this page.</p>
+</div>
+</div>
+<dl class="meta">
+<div><dt>snapshot</dt><dd id="m-asof">—</dd></div>
+<div><dt>source</dt><dd id="m-src">—</dd></div>
+<div><dt>build</dt><dd id="m-build">—</dd></div>
+</dl>
 </header>
-
 <main id="view-board" class="view">
-
-  <section class="cover" aria-label="The model">
-    <div class="coverlead">
-      <h2>One line decides a rank</h2>
-      <p class="covertext">The cap curve says what a project of this TVL, in this category, is worth once a
-      token exists. The odds stage says how likely that token is. Multiply, and sort. Nothing else enters a
-      rank — not momentum, not a narrative, not a farm yield.</p>
-    </div>
-    <table class="covergrid" id="cover-grid"><tbody></tbody></table>
-    <p class="boundary"><b>Boundary:</b> the category block is the one thing this build adds, and it enters the
-    odds stage <em>only</em>. The cap curve keeps the 7-day growth column and the age column out on purpose —
-    <span id="boundary-why">—</span>. A category never widens the multiple; it only moves how likely the token
-    is to exist at all.</p>
-  </section>
-
-  <section class="tiles" id="tiles" aria-label="Headline figures"></section>
-
-  <section class="acc" aria-label="Accounting">
-    <h2>Where the {ledger} protocols went</h2>
-    <div class="accbar" id="accbar"></div>
-    <p class="accfoot" id="accfoot"></p>
-  </section>
-
-  <div class="split">
-    <section class="boardwrap" aria-label="The board">
-      <div class="bar">
-        <h2>The board <span class="dim" id="boardcount"></span></h2>
-        <div class="tools">
-          <label class="search"><input id="q" type="search" placeholder="filter by name, category or chain" autocomplete="off" spellcheck="false"></label>
-          <div class="chips" id="chips"></div>
-          <button class="xbtn" id="x-csv" title="download the rows as filtered and sorted">CSV</button>
-          <button class="xbtn" id="x-json" title="download the rows as filtered and sorted">JSON</button>
-          <button class="qlink" id="qlink">farm queue →</button>
-        </div>
-      </div>
-      <p class="fstate" id="fstate"></p>
-      <table class="board" id="board-table">
-        <colgroup><col style="width:44px"><col><col style="width:92px"><col style="width:58px"><col style="width:56px"><col style="width:84px"><col style="width:96px"><col style="width:110px"><col style="width:62px"></colgroup>
-        <thead><tr>
-          <th class="r" data-k="rank">#</th>
-          <th data-k="name">Project</th>
-          <th class="n" data-k="tvl">TVL</th>
-          <th class="n" data-k="chg" title="7-day TVL change">7d</th>
-          <th class="n" data-k="age" title="days since listing">age</th>
-          <th class="n" data-k="worth" title="worth(TVL, category)">worth</th>
-          <th class="n" data-k="odds" title="odds a token exists">odds</th>
-          <th class="n" data-k="imp">implied value</th>
-          <th class="n" data-k="farm">farm</th>
-        </tr></thead>
-        <tbody id="rows"></tbody>
-      </table>
-      <p class="empty" id="nores" hidden>No row matches that filter.</p>
-    </section>
-
-    <aside class="evidence" aria-label="Evidence">
-      <h2>The evidence</h2>
-      <p class="ev-lead">Seven terms, five kept. Each one was tested on its own across 300 seeded
-      70/30 splits of the {oddsn} protocols with a token — the same splits, so the columns compare.</p>
-      <div class="kpi-row" id="kpi-row"></div>
-      <div class="held" id="held-aside"></div>
-
-      <h3>Odds stage <span class="dim">Δ Brier, negative is better</span></h3>
-      <table class="tbl" id="tbl-odds"><thead><tr><th>term</th><th class="n">Δ Brier</th><th class="n">Δ AUC</th><th class="n">splits</th><th>verdict</th></tr></thead><tbody></tbody></table>
-      <p class="note" id="odds-note"></p>
-
-      <h3>Cap curve <span class="dim">the multiple, tested</span></h3>
-      <table class="tbl" id="tbl-value"><thead><tr><th>term</th><th class="n">walk_miss</th><th class="n">delta_walk</th><th>verdict</th></tr></thead><tbody></tbody></table>
-      <p class="note">Tested, not used here; they price the odds stage and the farm timing, not the cap.
-      <span id="value-note"></span></p>
-
-      <h3>Where the prior moves money</h3>
-      <table class="tbl" id="tbl-shift"><thead><tr><th>category</th><th class="n">n</th><th class="n">pre-token odds</th><th class="n">shift</th></tr></thead><tbody></tbody></table>
-      <p class="note" id="shift-note"></p>
-    </aside>
-  </div>
+<section class="cover" aria-label="The model">
+<div class="coverlead">
+<h2>One line decides a rank</h2>
+<p class="covertext">The cap curve says what a project of this TVL, in this category, is worth once a
+token exists. The odds stage says how likely that token is. Multiply, and sort. Nothing else enters a
+rank — not momentum, not a narrative, not a farm yield.</p>
+</div>
+<table class="covergrid" id="cover-grid"><tbody></tbody></table>
+<p class="boundary"><b>Boundary:</b> the category block enters the odds stage <em>only</em>. The cap curve
+prices ln TVL and a category offset, nothing else — measured on held-out rows, <span id="boundary-why">adding
+the clock and 7-day growth does not lower its error</span>. Both are fitted terms of the odds stage instead,
+where the clock is years without a token on a log scale. A category never widens the multiple; it only moves
+how likely the token is to exist at all.</p>
+</section>
+<section class="tiles" id="tiles" aria-label="Headline figures"></section>
+<section class="acc" aria-label="Accounting">
+<h2>Where the {ledger} protocols went</h2>
+<div class="accbar" id="accbar"></div>
+<p class="accfoot" id="accfoot"></p>
+</section>
+<div class="split">
+<section class="boardwrap" aria-label="The board">
+<div class="bar">
+<h2>The board <span class="dim" id="boardcount"></span></h2>
+<div class="tools">
+<label class="search"><input id="q" type="search" placeholder="filter by name, category or chain" autocomplete="off" spellcheck="false"></label>
+<div class="chips" id="chips"></div>
+<button class="xbtn" id="x-csv" title="download the rows as filtered and sorted">CSV</button>
+<button class="xbtn" id="x-json" title="download the rows as filtered and sorted">JSON</button>
+</div>
+</div>
+<p class="fstate" id="fstate"></p>
+<table class="board" id="board-table">
+<colgroup><col style="width:44px"><col><col style="width:92px"><col style="width:58px"><col style="width:56px"><col style="width:84px"><col style="width:96px"><col style="width:110px"><col style="width:62px"></colgroup>
+<thead><tr>
+<th class="r" data-k="rank">#</th>
+<th data-k="name">Project</th>
+<th class="n" data-k="tvl">TVL</th>
+<th class="n" data-k="chg" title="7-day TVL change">7d</th>
+<th class="n" data-k="age" title="days since listing">age</th>
+<th class="n" data-k="worth" title="worth(TVL, category)">worth</th>
+<th class="n" data-k="odds" title="odds a token exists">odds</th>
+<th class="n" data-k="imp">implied value</th>
+<th class="n" data-k="farm">farm</th>
+</tr></thead>
+<tbody id="rows"></tbody>
+</table>
+<p class="empty" id="nores" hidden>No row matches that filter.</p>
+</section>
+<aside class="evidence" aria-label="Evidence">
+<h2>The evidence</h2>
+<p class="ev-lead">Seven terms, five clear the bar. Each one was tested on its own across 300 seeded
+70/30 splits of the {oddsn} protocols with a token — the same splits, so the columns compare.</p>
+<div class="kpi-row" id="kpi-row"></div>
+<div class="held" id="held-aside"></div>
+<h3>Odds stage <span class="dim">Δ Brier, negative is better</span></h3>
+<table class="tbl" id="tbl-odds"><thead><tr><th>term</th><th class="n">Δ Brier</th><th class="n">Δ AUC</th><th class="n">splits</th><th>result</th></tr></thead><tbody></tbody></table>
+<p class="note" id="odds-note"></p>
+<h3>Cap curve <span class="dim">the multiple, tested</span></h3>
+<table class="tbl" id="tbl-value"><thead><tr><th>term</th><th class="n">walk_miss</th><th class="n">delta_walk</th><th>in the curve</th></tr></thead><tbody></tbody></table>
+<p class="note">Tested, not used here; they price the odds stage and the farm timing, not the cap.
+<span id="value-note"></span></p>
+<h3>Where the prior moves money</h3>
+<table class="tbl" id="tbl-shift"><thead><tr><th>category</th><th class="n">n</th><th class="n">pre-token odds</th><th class="n">shift</th></tr></thead><tbody></tbody></table>
+<p class="note" id="shift-note"></p>
+</aside>
+</div>
 </main>
-
 <main id="view-detail" class="view" hidden></main>
-
-<main id="view-queue" class="view" hidden></main>
-
 <footer class="foot">
-  <p id="foot-1"></p>
-  <p id="foot-2"></p>
+<p id="foot-1"></p>
+<p id="foot-2"></p>
 </footer>
-
 <script src="../data.js"></script>
 <script src="app.js"></script>
 </body>

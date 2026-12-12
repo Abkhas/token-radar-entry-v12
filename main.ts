@@ -142,8 +142,8 @@ const terms: { term: string; stage: string; verdict: Verdict; note: string }[] =
   { term: 'ln TVL', stage: 'cap curve + odds', verdict: 'kept', note: `b ${fit.b} in the cap curve; ${d4(oddsTerm('ln_tvl').d_brier)} Brier, ${oddsTerm('ln_tvl').wins}/${cmp.runs} at the odds stage` },
   { term: 'category offset', stage: 'cap curve', verdict: 'kept', note: `${fit.offsets.length} categories with four or more dated rows` },
   { term: 'category prior', stage: 'odds stage', verdict: oddsTerm('cat_prior').verdict, note: `${d4(oddsTerm('cat_prior').d_brier)} Brier, ${d4(oddsTerm('cat_prior').d_auc)} AUC, ${oddsTerm('cat_prior').wins}/${cmp.runs} splits` },
-  { term: 'ln age', stage: 'odds stage', verdict: oddsTerm('ln_age').verdict, note: `${d4(oddsTerm('ln_age').d_brier)} Brier, ${oddsTerm('ln_age').wins}/${cmp.runs}; the cap curve rejects it at x${valueTerm('ln age').walk_miss}` },
-  { term: 'chain count', stage: 'odds stage', verdict: oddsTerm('ln_chains').verdict, note: `${d4(oddsTerm('ln_chains').d_brier)} Brier, ${oddsTerm('ln_chains').wins}/${cmp.runs}; the cap curve rejects it at x${valueTerm('chain count').walk_miss}` },
+  { term: 'ln age', stage: 'odds stage', verdict: oddsTerm('ln_age').verdict, note: `${d4(oddsTerm('ln_age').d_brier)} Brier, ${oddsTerm('ln_age').wins}/${cmp.runs}; the cap curve prices TVL only (walk miss x${valueTerm('ln age').walk_miss} with the clock, x${fit.walk_miss} without)` },
+  { term: 'chain count', stage: 'odds stage', verdict: oddsTerm('ln_chains').verdict, note: `${d4(oddsTerm('ln_chains').d_brier)} Brier, ${oddsTerm('ln_chains').wins}/${cmp.runs}; the cap curve prices TVL only (walk miss x${valueTerm('chain count').walk_miss} with chain count, x${fit.walk_miss} without)` },
   { term: '7-day growth', stage: 'odds stage only', verdict: oddsTerm('growth').verdict, note: `${d4(oddsTerm('growth').d_brier)} Brier but ${oddsTerm('growth').wins}/${cmp.runs} splits: noise` },
   { term: 'placebo', stage: 'control', verdict: 'rejected', note: `${d4(cmp.placebo.brier - cmp.base.brier)} Brier, inside the ${cmp.floor.toFixed(4)} floor` },
 ];
