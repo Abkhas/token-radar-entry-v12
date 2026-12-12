@@ -644,8 +644,8 @@ caprow.append(range, outv, el('span', 'hint',
 const fl = el('p', 'farmline');
 const tbl = el('table', 'plan');
 tbl.innerHTML =
-'<colgroup><col style="width:30px"><col><col style="width:58px"><col style="width:62px">' +
-'<col style="width:96px"><col style="width:44px"><col style="width:92px"></colgroup>' +
+'<colgroup><col class="c-st"><col><col class="c-gas"><col class="c-hur">' +
+'<col class="c-be"><col class="c-min"><col class="c-run"></colgroup>' +
 '<thead><tr><th>#</th><th>action</th><th class="n">gas</th><th class="n">hurdle</th>' +
 '<th class="n">cum. break-even</th><th class="n">min</th><th class="n">running net</th></tr></thead><tbody></tbody>';
 const tb = tbl.tBodies[0];

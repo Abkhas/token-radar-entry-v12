@@ -46,6 +46,17 @@ behavior at 320-1440 px and the detail/filtered routes), the exact-math audit
 - Scale: 768 px clean (tiles reflow, board scrolls inside its wrapper, no
   overflow, 0 JS errors). Detail and filtered routes clean at 390 and 1440.
 
+## Round 8
+- Legibility/scale: headless Chrome on Windows clamps the window to 500 px, so
+  a 390 px screenshot is a cropped 500 px render. A 390 px iframe probe found
+  the detail view overflowing to 417 px: the 4-column figure grid, the fixed
+  180 px plan slider and the steps table's inline column widths.
+- Fix: two figure columns under 860 px, a full-width slider, and the plan
+  columns moved to CSS classes with tighter phone widths. The 390 iframe is
+  now 390 wide with nothing past the edge; the 1440 detail is unchanged.
+- Rebuild: board.json byte-identical; dossier text 65,070 B, still cut after
+  9 of index.html's 10 lines.
+
 ## Round 7
 - Latest: the kit's RULES.txt confirms the caps (dashboard under 400 files and
   4 MiB, board 100-4,000 rows, screenshots 3-4 at 300-350 KB, dossier text
