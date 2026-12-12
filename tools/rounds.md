@@ -45,3 +45,12 @@ behavior at 320-1440 px and the detail/filtered routes), the exact-math audit
 ## Round 6
 - Scale: 768 px clean (tiles reflow, board scrolls inside its wrapper, no
   overflow, 0 JS errors). Detail and filtered routes clean at 390 and 1440.
+
+## Round 7
+- Latest: the kit's RULES.txt confirms the caps (dashboard under 400 files and
+  4 MiB, board 100-4,000 rows, screenshots 3-4 at 300-350 KB, dossier text
+  65,536 B). The dashboard source is 65,594 B, so index.html's last line
+  (1,239 B: the footer markup and script tags) is cut from the dossier; app.css
+  and app.js are shown whole. Fitting it whole needs ~300 B trimmed from
+  visible help text or tooltips, a worse trade than one line of markup, so it
+  stays noted. Every other requirement holds.
