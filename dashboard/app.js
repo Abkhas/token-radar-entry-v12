@@ -647,7 +647,7 @@ const trigs = el('div', 'trigs');
 pl.append(caprow, fl, tbl, tot, trigs);
 viewD.append(pl);
 const ch = el('div', 'panel');
-ch.append(el('h3', '', 'The same plan on three chains'));
+ch.append(el('h3', '', 'The same plan across chains'));
 const cht = el('table', 'local');
 cht.innerHTML = '<thead><tr><td class="b">chain</td><td class="c">gas</td><td class="c">gas / gross</td>' +
 '<td class="c">net</td><td class="c">verdict</td></tr></thead><tbody></tbody>';
