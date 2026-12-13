@@ -239,8 +239,11 @@
   const picks = R.map((r) => forkOf(r).pick);
   const nNow = picks.filter((p) => p === 'now').length, nWait = picks.filter((p) => p === 'wait').length;
   const fNow = farmRows.filter((r) => forkOf(r).pick === 'now').length, fWait = farmRows.length - fNow;
+  const tierWeek = farmRows.reduce((a, r) => a + Math.round((cen(r[C.farm].gross) - cen(r[C.farm].carry)) * 7 / r[C.farm].hold), 0);
   log('proof-farm-tier', JSON.stringify(cellB('farm tier')), 'sums', money(tierGross), money(tierGas), money(tierCarry), money(tierNet),
-    'equal', cellB('farm tier') === `${money(tierGross)} − ${money(tierGas)} − ${money(tierCarry)} = ${money(tierNet)}`);
+    'equal', cellB('farm tier') === `${money(tierGross)} − ${money(tierGas)} − ${money(tierCarry)} = ${money(tierNet)}`,
+    'bracket', money(tierWeek / 100), 'wait-sum', money(Math.round(tierNet * 100 + tierWeek) / 100),
+    'bracket-eq-wait-delta', tierWeek === Math.round(farmRows.reduce((a, r) => a + Math.round(forkOf(r).delta1 * 100), 0)));
   log('proof-implied', JSON.stringify(cellB('Σ implied')), 'sum', usd(impSum), 'equal', cellB('Σ implied') === usd(impSum));
   log('proof-ghost', JSON.stringify(cellB('ghost rebuild')), 'sum', usd(gDelta), 'equal', cellB('ghost rebuild').startsWith(usd(gDelta)));
   log('proof-picks', JSON.stringify(cellB('fork picks')), 'computed', `${nNow} now / ${nWait} wait / 0 unpriced`, 'farm', `${fNow} now / ${fWait} wait`,
