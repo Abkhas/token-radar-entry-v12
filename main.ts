@@ -216,6 +216,7 @@ const rowData = rows.map((r) => {
     r.farm,
     r.chains.slice(0, 3).map((c) => [c, gasFor(c)]),
     ...bandOf(r.implied_value_usd),
+    new Set(r.chains).size,
   ];
 });
 
@@ -224,26 +225,24 @@ const offOf = new Map(fit.offsets.map((o) => [o.category, o.offset]));
 const sigmoid = (z: number): number => 1 / (1 + Math.exp(-z));
 // The rival ghost: the base stage (six population terms, no category block) rebuilt from the
 // shipped digits. Features as design() builds them: ln(TVL+1), ln(age or 365 + 1), the undated
-// flag, growth/100, ln(distinct chains + 1), the watch flag. The chain count is the only feature
-// data.js cannot carry exactly (it ships the first three chains), so the rebuild is labelled and
-// its match count is measured here, not typed.
-const watchSet = new Set(s.watchlist);
+// flag, growth/100, ln(distinct chains + 1), the watch flag. Every feature is on the page: the
+// row carries the distinct chain count as its last field, so the rebuild closes exactly and its
+// match count and residual are measured here, not typed.
 let ghostMatch = 0;
 let ghostMax = 0;
 let ghostDeltaC = 0;
 rows.forEach((r, i) => {
-  const p = d.rows.find((q) => q.slug === r.slug)!;
   const rd = rowData[i];
-  // The page only ever sees the first three chains, so the rebuild reads the same slice: the
-  // match count below is what the page can reproduce, not a better number from the full list.
-  const chains = new Set(p.chains.slice(0, 3)).size;
+  // The page reads the same digits: the row's last field is the distinct chain count, and the
+  // watch flag is the row's own badge (WATCH is code 0), not the watchlist set.
+  const chains = rd[25] as number;
   const feat = [
     Math.log(rd[4] as number + 1),
     Math.log((rd[6] === null ? 365 : (rd[6] as number)) + 1),
     rd[6] === null ? 1 : 0,
     ((rd[5] as number) ?? 0) / 100,
     Math.log(chains + 1),
-    watchSet.has(r.slug) ? 1 : 0,
+    rd[7] === 0 ? 1 : 0,
   ];
   const z = full.base.coef[0] + feat.reduce((a, x, k) => a + x * full.base.coef[k + 1], 0);
   const g = sigmoid(z);
@@ -254,7 +253,7 @@ rows.forEach((r, i) => {
   ghostDeltaC += r.implied_value_usd - Math.round(worthR * Number(g.toFixed(6)));
 });
 // ghostDeltaC sums whole dollars (implied values are integers), so it ships as dollars.
-const ghostSum = { match: ghostMatch, rows: rows.length, max: Number(ghostMax.toFixed(5)), delta: ghostDeltaC, stage: 'rebuilt, open stage' };
+const ghostSum = { match: ghostMatch, rows: rows.length, max: Number(ghostMax.toFixed(5)), delta: ghostDeltaC, stage: 'rebuilt, closed' };
 
 // The farm tier's totals: the end proof restates gross - gas - carry = net over the farm rows.
 const farmRows = rows.filter((r) => r.farm.tier === 'farm');
@@ -282,7 +281,7 @@ const dashBytes = (): number => {
 };
 
 const data = {
-  v: 41,
+  v: 44,
   tag: 'priced-plan',
   as_of: s.as_of,
   source: s.source,
@@ -421,7 +420,7 @@ for (const l of cutLines) process.stdout.write(`token radar: ${l}` + String.from
 const sizeOf = (p: string): number => statSync(p).size;
 const mm = (n: number): string => `${(n / 1e6).toFixed(2)}M`;
 process.stdout.write(
-  `token radar v43: ${s.protocols.length} protocols, ${s.watchlist.length} watched, ${rows.length} ranked ` +
+  `token radar v44: ${s.protocols.length} protocols, ${s.watchlist.length} watched, ${rows.length} ranked ` +
     `(${adm.live} live, ${adm.setAside} set aside, ${listedOnBoard} ranked rows already listed) — ` +
     `${tiers.farm ?? 0} farm, ${tiers.marginal ?? 0} marginal, ${tiers.skip ?? 0} skip, ${strict} strict\n` +
   `token radar: cap curve a=${fit.a} b=${fit.b} n=${fit.n} two-fold ${fit.two_fold_rmse} walk_miss x${fit.walk_miss} ` +

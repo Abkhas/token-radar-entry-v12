@@ -250,6 +250,9 @@
   const mClosed = /closed against the shipped Δ (\$.+?) \(residual (\$.+?), to the dollar\)/.exec(stripT);
   log('strip-ghost-closed', JSON.stringify(mClosed?.[0] ?? ''), 'shipped', usd(D.fork.ghost.delta), 'sum', usd(gDelta),
     'equal', !!mClosed && mClosed[1] === usd(D.fork.ghost.delta) && mClosed[2] === usd(gDelta - D.fork.ghost.delta));
+  const mExact = /(\d+) of (\d+) match the shipped base to 1e-6/.exec(stripT);
+  log('strip-ghost-exact', JSON.stringify(mExact?.[0] ?? ''), 'shipped', `${D.fork.ghost.match}/${D.fork.ghost.rows}`,
+    'equal', !!mExact && mExact[1] === String(D.fork.ghost.rows) && mExact[2] === String(D.fork.ghost.rows) && mClosed?.[2] === '$0');
   log('proof-picks', JSON.stringify(cellB('fork picks')), 'computed', `${nNow} now / ${nWait} wait / 0 unpriced`, 'farm', `${fNow} now / ${fWait} wait`,
     'equal', cellB('fork picks') === `${nNow} now / ${nWait} wait / 0 unpriced`);
 
