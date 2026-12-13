@@ -5,6 +5,28 @@ four audits and records what it found. Tools: `tools/playtest.sh` (rendered
 behavior at 320-1440 px and the detail/filtered routes), the exact-math audit
 (re-derives the board from the snapshot), and the contrast probe.
 
+## Round 41-3
+- Bundle: the entry's own session was not the one that wrote the dashboard, so
+  the bundle names the radar sessions (this one plus the v35-c build rounds):
+  check now reads 1,488 of 4,794 counted lines (31.0%), 16 passed, 0 failed.
+- Determinism: two builds of out/ compared byte for byte, identical.
+
+## Round 41-2
+- Build: the page still labelled itself v36; a v41 entry now says v41
+  (`v: 41` in data.js, the build line and the header comment).
+- Playtest: `playtest.sh 390` was really 500 px, because headless Chrome clamps
+  its window to 500. Widths under 500 now render in an exact-width iframe;
+  390 is 390 wide with nothing past the edge and 0 JS errors.
+- Screenshots: all three reproduced byte-identically from the v41 build (the
+  board via `?shot=cover`), then were re-shot for the version fix; 1440 long
+  side, 800+ short side, 168,845/120,324/253,614 B.
+
+## Round 41-1
+- Audit (`tools/audit-board.js`, snapshot vs board): 23 checks clean - counts
+  reconcile 758 = 198 + 416 + 144, watch 40 + 20 + 138, tiers 28 + 43 + 127,
+  farm totals reconcile, every row 8 steps, fork picks cover all priced rows,
+  worth re-derives on every row, bands ordered, screenshots within caps.
+
 ## Round 1
 - Threat: 8 `innerHTML` sinks in `dashboard/app.js` (118, 584, 639, 652, 728,
   743, 747, 752). Every snapshot-derived string passes through `hs()`; the
