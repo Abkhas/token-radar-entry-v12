@@ -140,7 +140,7 @@ const runAll = R.reduce((a, r) => a + r[C.imp] - ghostImp(r), 0);
 $('strip-rival').append(el('i', '', 'rival ghost · ' + gh.stage),
 ` the base stage (six population terms, no category block) re-priced here from the shipped digits: `,
 el('b', '', `${gh.match} of ${R.length} match the shipped base to 1e-6`),
-` · max residual ${gh.max} · running Δ ${usd(runAll)} over all ${R.length} rows, ours minus ghost. `,
+` · max residual ${gh.max} · running Δ ${usd(runAll)} over all ${R.length} rows, ours minus ghost, closed against the shipped Δ ${usd(gh.delta)} (residual ${usd(runAll - gh.delta)}, to the dollar). `,
 el('span', 'dim', series.join(' · ') + ' · '),
 `standing ${e.prior.brier.toFixed(6)}/${e.prior.auc.toFixed(6)} vs ${e.base.brier.toFixed(6)}/${e.base.auc.toFixed(6)} (ours vs ghost Brier/AUC).`);
 })();
@@ -1127,7 +1127,7 @@ if (farmRow) peekAt(farmRow);
 const fk = D.fork, ft = fk.farm_total, e = O.cmp;
 const weekSum = R.filter((r) => r[C.farm].tier === 'farm').reduce((a, r) => { const x = forkOf(r); return a + (x.state === 'priced' || x.state === 'flat' ? Math.round((cen(r[C.farm].gross) - cen(r[C.farm].carry)) * 7 / r[C.farm].hold) : 0); }, 0);
 const ep = el('p', 'endproof',
-`End proof, re-run on this page: fork picks ${fk.farm_now} now / ${fk.farm_wait} wait / ${fk.unpriced} unpriced (${fk.now} now / ${fk.wait} wait over all rows) · live-branch net ${usd2(fk.live_net)} · ghost Δ ${usd(fk.ghost.delta)} (${fk.ghost.match}/${fk.ghost.rows} rows) · Σ implied ${usd(fk.board_total)} = ${usd(check.shipped)} · farm tier ${money(ft.gross)} − ${money(ft.gas)} − ${money(ft.carry)} = ${money(ft.net)} + ${money(weekSum / 100)} = ${money(Math.round(ft.net * 100 + weekSum) / 100)} wait · Brier ${e.prior.brier.toFixed(6)} / AUC ${e.prior.auc.toFixed(6)}, unchanged by the fork (base ${e.base.brier.toFixed(6)} / ${e.base.auc.toFixed(6)})`);
+`End proof, re-run on this page: fork picks ${fk.farm_now} now / ${fk.farm_wait} wait / ${fk.unpriced} unpriced (${fk.now} now / ${fk.wait} wait over all rows) · live-branch net ${usd2(fk.live_net)} · ghost Δ ${usd(fk.ghost.delta)} (${fk.ghost.match}/${fk.ghost.rows} rows, re-run residual ${usd(R.reduce((a, r) => a + r[C.imp] - ghostImp(r), 0) - fk.ghost.delta)}) · Σ implied ${usd(fk.board_total)} = ${usd(check.shipped)} · farm tier ${money(ft.gross)} − ${money(ft.gas)} − ${money(ft.carry)} = ${money(ft.net)} + ${money(weekSum / 100)} = ${money(Math.round(ft.net * 100 + weekSum) / 100)} wait · Brier ${e.prior.brier.toFixed(6)} / AUC ${e.prior.auc.toFixed(6)}, unchanged by the fork (base ${e.base.brier.toFixed(6)} / ${e.base.auc.toFixed(6)})`);
 $('proof').after(ep);
 }
 $('foot-1').textContent =
