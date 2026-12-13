@@ -316,7 +316,7 @@ box.append(el('i', 'mcap', 'walk-forward · fit before the cut, score after'), e
 const ahead = H.era.filter((x) => x.prior > x.base).length;
 const bl = H.era.filter((x) => x.prior <= x.base).map((x) => x.cut.slice(0, 4));
 box.append(el('p', 'fnote',
-`All ${H.era.length} cuts: the prior beats the base at ${ahead} of ${H.era.length}; ${bl.length ? 'the ' + bl.join(', ') + ' cut inverts, so ' : ''}the level is era-dependent. The random-split number above is the headline; these give context.`));
+`All ${H.era.length} cuts: the prior beats the base at ${ahead} of ${H.era.length}; ${bl.length ? 'the ' + bl.join(', ') + ' cut inverts, so ' : ''}the level is era-dependent. The random-split number is the headline; these give context.`));
 return box;
 }
 let filter = { q: '', badge: -1 };
@@ -727,7 +727,7 @@ const fb = el('div', 'fbox');
 renderFork(fb, r);
 b.append(fb);
 b.append(el('p', 'pnote',
-`Both branches exact at the ${usd(F.ticket)} ticket from the row's shipped farm digits: now = gross − gas − carry, wait = net plus one week of gross minus carry. The kept branch is the only one left in the DOM.`));
+`Both branches exact at the ${usd(F.ticket)} ticket from the row's shipped farm digits: now = gross − gas − carry, wait = net + a week of gross − carry. The kept branch is the only one left in the DOM.`));
 if (!aQ) {
 b.append(el('p', 'pnote', `worth × odds = ${u(r[C.worth])} × ${r[C.odds].toFixed(6)} = ${u(r[C.imp])} · gap ${u(Math.abs(Math.round(r[C.worth] * r[C.odds]) - r[C.imp]))}. The band is measured spread, not a dollar interval.`));
 const go = el('button', 'xbtn', 'open the full row →');
@@ -843,7 +843,7 @@ const fbox = el('div', 'fbox');
 renderFork(fbox, r);
 fkp.append(fbox);
 fkp.append(el('p', 'note',
-`One function prices both branches from the shipped digits (gross ${G(r[C.farm].gross)}, gas ${G(r[C.farm].gas)}, carry ${G(r[C.farm].carry)}, hold ${r[C.farm].hold}d, net ${money(r[C.farm].net)}): farm now exits at the hold; waiting one more week earns a week of gross and pays a week of carry. Each card prints its bracket in cents: now = [gross − gas] − carry, wait = net + [7/hold × (gross − carry)], so the bracket is the week the wait pays and the total is that bracket added once. k* is the wait's break-even in weeks; a wait that only pays past the hold is not a plan. Picking a branch removes the other card from the DOM, not just from view.`));
+`One function prices both branches from the shipped digits (gross ${G(r[C.farm].gross)}, gas ${G(r[C.farm].gas)}, carry ${G(r[C.farm].carry)}, hold ${r[C.farm].hold}d, net ${money(r[C.farm].net)}): farm now exits at the hold; waiting a week earns a week of gross and pays a week of carry. Each card prints its bracket in cents: now = [gross − gas] − carry, wait = net + [7/hold × (gross − carry)]: the bracket is the week the wait pays, added once. k* is the wait's break-even in weeks; a wait that only pays past the hold is not a plan. Picking a branch removes the other card from the DOM, not just from view.`));
 X.append(fkp);
 const a1 = el('div', 'panel');
 a1.append(el('h3', '', 'The arithmetic'));
