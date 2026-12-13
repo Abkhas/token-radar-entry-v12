@@ -104,7 +104,7 @@ $('boundary-why').textContent =
 `by ${(bb['7-day growth'][2] - P.two).toFixed(3)} and ${(bb['ln age'][2] - P.two).toFixed(3)}`;
 })();
 (function angle() {
-$('hook').textContent = `TOKEN RADAR - farm now or wait, both branches priced from the model: ${D.counts.ledger} protocols (${D.counts.ranked} ranked, ${D.counts.live} live, ${D.counts.aside} aside), ${D.tpl.length} farm steps, ${D.terms.length} odds terms (${D.terms.filter((x) => x.verdict === 'kept').length} above the bar), dBrier ${O.cmp.delta_brier} in ${O.cmp.wins}/${O.cmp.runs} splits`;
+$('hook').textContent = `Farm now or wait, both branches priced from one model: ${D.counts.ledger} protocols in (${D.counts.ranked} ranked, ${D.counts.live} live, ${D.counts.aside} aside), ${D.tpl.length} farm steps, ${D.terms.length} odds terms (${D.terms.filter((x) => x.verdict === 'kept').length} above the bar), dBrier ${O.cmp.delta_brier} in ${O.cmp.wins}/${O.cmp.runs} splits`;
 const stages = [
 ['find', `${D.counts.ledger} read`, `${D.counts.ranked} pre-token kept`],
 ['price', 'worth × odds', `a ${P.a} · b ${P.b} · λ ${O.lambda}`],
@@ -644,7 +644,7 @@ if (open) frag.append(subRow(r));
 tbody.append(frag);
 if (rows.length && !rows.includes(picked)) { picked = rows[0]; peekDraw(); }
 $('nores').hidden = rows.length > 0;
-$('boardcount').textContent = SHOT ? `${rows.length} farm rows of ${D.tiers.farm} (cover shot)` : `${rows.length} of ${R.length} rows`;
+$('boardcount').textContent = SHOT ? `${rows.length} farm rows of ${D.tiers.farm}` : `${rows.length} of ${R.length} rows`;
 stateLine(rows.length);
 for (const th of HEAD) {
 const on = th.dataset.k === sort.key;
