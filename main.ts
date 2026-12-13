@@ -1,4 +1,4 @@
-// Token Radar v41 — the criteria-first build.
+// Token Radar v46 — the criteria-first build.
 //
 // Reads the sealed DeFiLlama snapshot (2026-11-14), fits the cap curve (TVL and a category offset,
 // nothing else), fits the odds stage (eleven terms, the category block inside it), measures both on
@@ -284,7 +284,7 @@ const dashBytes = (): number => {
 };
 
 const data = {
-  v: 45,
+  v: 46,
   tag: 'priced-plan',
   as_of: s.as_of,
   source: s.source,
@@ -423,7 +423,7 @@ for (const l of cutLines) process.stdout.write(`token radar: ${l}` + String.from
 const sizeOf = (p: string): number => statSync(p).size;
 const mm = (n: number): string => `${(n / 1e6).toFixed(2)}M`;
 process.stdout.write(
-  `token radar v45: ${s.protocols.length} protocols, ${s.watchlist.length} watched, ${rows.length} ranked ` +
+  `token radar v46: ${s.protocols.length} protocols, ${s.watchlist.length} watched, ${rows.length} ranked ` +
     `(${adm.live} live, ${adm.setAside} set aside, ${listedOnBoard} ranked rows already listed) — ` +
     `${tiers.farm ?? 0} farm, ${tiers.marginal ?? 0} marginal, ${tiers.skip ?? 0} skip, ${strict} strict\n` +
   `token radar: cap curve a=${fit.a} b=${fit.b} n=${fit.n} two-fold ${fit.two_fold_rmse} walk_miss x${fit.walk_miss} ` +

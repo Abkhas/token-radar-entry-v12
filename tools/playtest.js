@@ -260,6 +260,25 @@
   const nGood = (claimsT.match(/✓/g) ?? []).length, nBad = (claimsT.match(/✗/g) ?? []).length;
   log('claims', JSON.stringify(claimsT.slice(0, 160)), 'true', nGood, 'false', nBad,
     'equal', nGood === 6 && nBad === 0 && claimsT.includes(`never farm: ${D.tiers.farm} of ${D.tiers.farm}`));
+  // The model block: one coefficient row per column plus the intercept, and the page's z on a row.
+  const coefRows = [...document.querySelectorAll('#tbl-coef tbody tr')];
+  // The board is sorted, so find the row by slug and read that row's shipped z.
+  const r0 = R.find((r) => r[0] === 'bitfi-basis') ?? R[0];
+  const zPage = r0[15].reduce((a, b) => a + b, D.odds.intercept);
+  log('coef', 'rows', coefRows.length, 'want', D.odds.cols.length + 1, 'z', zPage.toFixed(4), 'shipped', r0[17],
+    'equal', coefRows.length === D.odds.cols.length + 1 && Math.abs(zPage - r0[17]) < 5e-5 && coefRows.some((tr) => tr.textContent.startsWith('intercept')));
+  // Calibration: the decile table and the dots, and the ECE re-derived from the table.
+  const calRows = [...document.querySelectorAll('#tbl-cal tbody tr')];
+  const calN = D.held.cal.reduce((a, c) => a + c.n, 0);
+  const ecePage = D.held.cal.reduce((a, c) => a + c.n * Math.abs(c.gap), 0) / calN;
+  const dots = document.querySelectorAll('#cal-svg circle').length;
+  log('calibration', 'rows', calRows.length, 'dots', dots, 'ece', ecePage.toFixed(4), 'shipped', D.held.calib.ece_decile,
+    'equal', calRows.length === D.held.cal.length && dots === D.held.cal.length && Math.abs(ecePage - D.held.calib.ece_decile) < 1e-4);
+  // The farm profile the bracket is paid on: the peek prints the ticket and all three carries.
+  const peekT = document.querySelector('#peek')?.textContent ?? '';
+  const carries = [F.carry30, F.carry45, F.carry60].map((c) => '$' + c.toFixed(2));
+  log('profile', JSON.stringify(peekT.slice(-220)), 'carries', carries.join(' '),
+    'equal', peekT.includes('Profile:') && peekT.includes('$' + F.ticket.toLocaleString('en-US') + ' ticket') && carries.every((c) => peekT.includes(c)));
 
   log('errors', JSON.stringify(errs));
 })();
