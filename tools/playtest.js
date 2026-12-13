@@ -75,14 +75,19 @@
   }
   const firstRow = document.querySelector('#rows tr.row');
   if (firstRow) {
+    // A row click peeks in place; the detail view opens from the peek's button or the route.
     firstRow.click();
+    log('peek', 'shown', !!document.querySelector('#peek .pname2'), 'title', JSON.stringify(document.querySelector('#peek h3')?.textContent));
+    location.hash = '#/r/' + firstRow.children[0].textContent;
     log('detail-hash', location.hash);
-    setTimeout(() => {
+    // hashchange fires async and later timers reset the hash, so route() is called directly.
+    route();
+    {
       const view = document.getElementById('view-detail');
       log('detail', 'shown', !view.hidden, 'panels', view.querySelectorAll('.panel').length, 'plan-rows', view.querySelectorAll('table.plan tbody tr').length);
       const back = view.querySelector('.crumb button'); if (back) back.click();
       setTimeout(() => log('detail-back', 'board-shown', !document.getElementById('view-board').hidden), 50);
-    }, 50);
+    }
   }
 
   // Keyboard: Enter on the first row opens its detail.
@@ -112,12 +117,50 @@
   }
   setTimeout(() => { location.hash = ''; }, 120);
 
-  // Reprice selects must change the farm column sum.
-  const sum = () => document.getElementById('rp-sum').textContent;
-  const before = sum();
-  const sel = document.getElementById('rp-t');
-  if (sel && sel.options.length > 1) { sel.selectedIndex = 1; sel.dispatchEvent(new Event('change')); }
-  log('reprice-changed', before !== sum());
+  // Reprice: the bar's net, seconds, cost and delta must equal the rows' own figures.
+  const num = (s) => { const m = /([-+\u2212]?)\$([\d,.]+)/.exec(String(s)); return m ? (m[1] === '\u2212' || m[1] === '-' ? -1 : 1) * parseFloat(m[2].replace(/,/g, '')) : NaN; };
+  const rowAgg = () => {
+    const out = { net: 0, secs: 0, delta: 0, moved: 0 };
+    for (const tr of document.querySelectorAll('#rows tr.row')) {
+      out.net += num(tr.querySelector('.fcell b').textContent);
+      const fh = [...tr.querySelectorAll('.fcell .fh')].map((e) => e.textContent).join(' ');
+      const sm = /([\d,]+)s\b/.exec(fh);
+      if (sm) out.secs += parseFloat(sm[1].replace(/,/g, ''));
+      const dm = /\u0394([-+\u2212]?\$[\d,.]+)/.exec(fh);
+      if (dm) { out.delta += num(dm[1]); out.moved += 1; }
+    }
+    return out;
+  };
+  const readSum = () => {
+    const t = document.getElementById('rp-sum').textContent;
+    return {
+      text: t,
+      net: num(/board net ([-+\u2212]?\$[\d,.]+)/.exec(t)?.[1]),
+      secs: parseFloat((/([\d,]+)s hold/.exec(t)?.[1] ?? 'NaN').replace(/,/g, '')),
+      delta: num(/\u0394([-+\u2212]?\$[\d,.]+)/.exec(t)?.[1]),
+      moved: parseInt(/(\d+)\/\d+ repriced/.exec(t)?.[1] ?? 'NaN', 10),
+    };
+  };
+  const base = readSum();
+  const close = (a, b, tol = 0.011) => Math.abs(a - b) <= tol;
+  for (const [id, idx] of [['rp-t', 1], ['rp-w', 2], ['rp-d', 2]]) {
+    const sel = document.getElementById(id);
+    if (!sel || sel.options.length <= idx) continue;
+    sel.selectedIndex = idx; sel.dispatchEvent(new Event('change'));
+    const s = readSum(), a = rowAgg();
+    log('reprice', id, 'net-reconciles', close(s.net, a.net), 'secs-reconciles', s.secs === a.secs,
+      'delta-reconciles', close(s.delta, s.net - base.net), 'moved-matches', s.moved === a.moved,
+      'moved', s.moved, 'of', document.querySelectorAll('#rows tr.row').length);
+  }
+  const wsel = document.getElementById('rp-w');
+  if (wsel) {
+    wsel.selectedIndex = 1; wsel.dispatchEvent(new Event('change'));
+    const wk = parseInt(wsel.value, 10);
+    const firstSecs = [...document.querySelectorAll('#rows tr.row .fh')].map((e) => parseInt((/([\d,]+)s\b/.exec(e.textContent)?.[1] ?? '0').replace(/,/g, ''), 10));
+    log('reprice-weeks', wk, 'wk =', wk * 7, 'd', 'every-row-seconds-multiple-of-week', firstSecs.every((x) => x % (wk * 7 * 86400) === 0));
+    wsel.selectedIndex = 0; wsel.dispatchEvent(new Event('change'));
+  }
+  for (const id of ['rp-t', 'rp-d']) { const sel = document.getElementById(id); if (sel) { sel.selectedIndex = 0; sel.dispatchEvent(new Event('change')); } }
 
   log('errors', JSON.stringify(errs));
 })();

@@ -61,6 +61,10 @@ check.sum += imp;
 check.shipped += r[C.imp];
 }
 const gapRows = check.worth + check.odds + check.implied;
+const S = D.value.band;
+const mult = (x) => '×' + x.toFixed(2);
+const rankRange = (r) => `${r[C.p10]}–${r[C.p90]}`;
+const giants = [...D.liveList].sort((a, b) => b[3] - a[3]).slice(0, 3);
 $('m-asof').textContent = D.as_of;
 $('m-src').textContent = D.source;
 $('m-build').textContent = 'v' + D.v + ' · ' + D.tag;
@@ -72,40 +76,50 @@ tr.append(el('td', '', k), el('td', 'f', f), el('td', 'n', n));
 tb.append(tr);
 };
 add('worth', 'worth = exp(a + b · ln TVL + category offset)', `a ${P.a}   b ${P.b}`);
-add('', `fitted on ${P.n} priced, dated, non-exchange rows · two-fold RMSE ${P.two}`, `walk miss ×${P.walk_miss}`);
-add('odds', 'odds = σ(intercept + Σ contribution), eleven terms', `intercept ${O.intercept.toFixed(4)}`);
-add('', `the clock and 7-day growth are fitted terms here: ${O.coef[1].toFixed(4)}/ln and ${O.coef[3].toFixed(4)}/pt`, `fitted on ${O.n} rows, ${O.pos} with a token`);
-add('', `split deltas: clock ${p4(age.d_brier)} Brier (${age.wins}/${age.runs}), growth ${p4(growth.d_brier)} (${growth.wins}/${growth.runs})`, 'five category dummies beside them');
-add('cover', 'implied value = worth(TVL, category) × odds(terms)', `${usd(check.sum)} board total`);
-add('check', `this page re-ran all ${R.length} rows from these digits`, gapRows === 0 ? 'gap $0 on every row' : `${gapRows} rows differ`);
+add('', `fitted on ${P.n} priced, dated rows`, `walk miss ×${P.walk_miss}`);
+add('odds', 'odds = σ(intercept + Σ contribution)', `intercept ${O.intercept.toFixed(4)}`);
+add('', `fitted on ${O.n} rows, ${O.pos} with a token`, `λ ${O.lambda}`);
+add('cover', 'implied value = worth × odds', `${usd(check.sum)} board total`);
+add('check', `${R.length} rows re-run from these digits`, gapRows === 0 ? 'gap $0' : `${gapRows} rows differ`);
 const bb = Object.fromEntries(P.blocks.map((x) => [x[0], x]));
 $('boundary-why').textContent =
 `adding 7-day growth raises the walk-forward miss to ×${bb['7-day growth'][3].toFixed(2)} and the clock ` +
 `(ln age) to ×${bb['ln age'][3].toFixed(2)} against ×${P.walk_miss} without either, and the two-fold RMSE ` +
 `by ${(bb['7-day growth'][2] - P.two).toFixed(3)} and ${(bb['ln age'][2] - P.two).toFixed(3)}`;
 })();
-(function tiles() {
-const c = D.counts, e = O.cmp, ov = O.overlap;
+(function strip() {
+const c = D.counts, e = O.cmp, H = D.held;
 const t = [
-{ k: 'ranked', v: String(c.ranked), s: `of ${c.ledger} protocols · ${c.watch} watched, ${c.off} above the floor, ${c.early} below` },
-{ k: 'cap curve', v: `×${P.walk_miss}`, s: `walk-forward miss, ${P.n} rows priced and dated`, cls: 'warn' },
-{ k: 'odds stage', v: e.prior.brier.toFixed(4), s: `Brier vs ${e.base.brier.toFixed(4)} without the prior · AUC ${e.prior.auc.toFixed(3)}`, cls: 'good' },
-{ k: 'terms kept', v: `${D.splitKept} of ${D.terms.filter((x) => x.basis === 'split').length} tested`, s: `bar above · +2 by construction · LOO ${D.held.loo.filter((x) => x.verdict === 'kept').length} of ${D.held.loo.length}` },
-{ k: 're-rank', v: `${ov.moved}/${ov.total}`, s: `ranks move when the prior is removed · top ${ov.top} keeps ${ov.overlap}` },
-{ k: 'farm', v: String(D.tiers.farm), s: `${D.tiers.marginal} marginal, ${D.tiers.skip} skip · ${D.tiers.strict} clear twice the carry`, cls: 'good' },
+['walk-forward miss', `×${P.walk_miss}`, `${P.n} priced rows`, 'warn'],
+['range honesty', `${S.half.p50}% / ${S.half.p80}%`, `P50 / P80 on the other half`, 'warn'],
+['terms survived', `${D.terms.filter((x) => x.verdict === 'kept').length} of ${D.terms.length}`, `${D.terms.filter((x) => x.basis === 'split' && x.verdict === 'kept').length} of ${D.terms.filter((x) => x.basis === 'split').length} split-tested`, ''],
+['watchlist', `${c.watch}/${c.watch}`, `every named row is on the board`, 'good'],
+['Brier', `${e.base.brier.toFixed(4)} → ${e.prior.brier.toFixed(4)}`, `AUC ${e.base.auc.toFixed(3)} → ${e.prior.auc.toFixed(3)}`, 'good'],
+['farm', `${D.tiers.farm} · ${D.tiers.marginal} · ${D.tiers.skip}`, `farm · marginal · skip`, ''],
 ];
-for (const x of t) {
-const d = el('div', 'tile ' + (x.cls || ''));
-d.append(el('div', 'k', x.k), el('div', 'v', x.v), el('div', 's', x.s));
-$('tiles').append(d);
+for (const [k, v, s] of t) {
+const b = el('span');
+b.append(el('i', '', k), el('b', '', v), el('span', 'dim', ' ' + s));
+$('strip').append(b);
 }
+const g = $('strip-giants');
+g.append(el('i', '', 'never ranked · giants'), ' the largest live protocols carry a token, so they never enter the 198: ');
+for (const r of giants) g.append(el('b', '', `${r[0]} ${usd(r[3])}`), ' ');
+g.append(el('span', 'dim', 'a token-bearing list is priced as a venue, not a launch.'));
 })();
+function stripFarm() {
+const w = $('strip-farm');
+const worst = [...R].sort((a, b) => planFor(a).net - planFor(b).net).slice(0, 3);
+w.append(el('i', '', 'never farm'), ' the deepest net on the board at the default plan: ');
+for (const r of worst) w.append(el('b', '', `${r[C.name]} ${money(planFor(r).net)}`), ' ');
+w.append(el('span', 'dim', 'gross never clears gas plus carry: skip these rows.'));
+}
 (function acc() {
 const c = D.counts;
 const parts = [
 ['live, already has a token', c.live, '#4bd6a0'],
 ['ranked on this board', c.ranked, '#67b7f5'],
-['set aside: pre-token, under the floor or outside the watchlist', c.aside, '#33475c'],
+['set aside: pre-token, under the floor or outside the watchlist', c.aside, '#cfc5ae'],
 ];
 const inkOn = (hex) => {
 const ch = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
@@ -153,9 +167,7 @@ tb.append(tr);
 }
 const cat = e.terms.find((t) => t.term === 'cat_prior');
 $('odds-note').textContent =
-`A term ships when its mean delta clears the ${e.floor.toFixed(4)} noise floor and it wins 60% of splits, the rule in both tables below; the sham column lands at ${e.placebo.brier.toFixed(4)} against a ${e.base.brier.toFixed(4)} base, inside the floor. This entry adds one block: the category block ships at ${p4(cat.d_brier)} Brier, ${cat.wins}/${e.runs} splits. The six population terms are in by construction, untested: 7-day growth is weakest (${p4(growth.d_brier)}, ${growth.wins}/${e.runs}), so the cap curve leaves it out (walk miss ×${P.walk_miss} without it) yet it stays a column of the odds stage.`;
-$('odds-note').textContent +=
-` The clock is the strongest population term (${p4(age.d_brier)}, ${age.wins}/${age.runs}, ships in every leave-one-out rerun); growth (${p4(growth.d_brier)}, ${growth.wins}/${growth.runs}) is fitted but below the bar, and not in the cap curve.`;
+`Ships when the mean delta clears the ${e.floor.toFixed(4)} floor and wins 60% of splits; placebo ${e.placebo.brier.toFixed(4)} vs ${e.base.brier.toFixed(4)} base, inside it. Category block ${p4(cat.d_brier)}, ${cat.wins}/${e.runs}. Clock strongest (${p4(age.d_brier)}), growth weakest (${p4(growth.d_brier)}), both fitted.`;
 const vt = $('tbl-value').tBodies[0];
 for (const [name, miss, dmiss, , verdict] of D.valueTable) {
 const tr = el('tr');
@@ -165,7 +177,7 @@ vt.append(tr);
 }
 const b = Object.fromEntries(P.blocks.map((x) => [x[0], x]));
 $('value-note').textContent =
-`Two-fold RMSE rises (${(b['7-day growth'][2] - P.two).toFixed(3)} growth, ${(b['ln age'][2] - P.two).toFixed(3)} age, ${(b['chain count'][2] - P.two).toFixed(3)} chain count), so the curve stays exp(a + b · ln TVL + offset) and growth is read at the odds stage only.`;
+`Two-fold RMSE rises for all three (${(b['7-day growth'][2] - P.two).toFixed(3)} growth, ${(b['ln age'][2] - P.two).toFixed(3)} age, ${(b['chain count'][2] - P.two).toFixed(3)} chain), so the curve stays exp(a + b · ln TVL + offset).`;
 const st = $('tbl-shift').tBodies[0];
 for (const s of O.shifts.filter((x) => x.n >= 8).slice(0, 8)) {
 const tr = el('tr');
@@ -175,7 +187,7 @@ st.append(tr);
 }
 const cex = O.shifts[0];
 $('shift-note').textContent =
-`Mean odds for pre-token rows, before and after the category block. The exchange column moves ${sgn(cex.shift, 3)} over ${cex.n} rows: an exchange at ${usd(2e9)} TVL is a capped venue, not a launch.`;
+`Mean pre-token odds before and after the block. Exchange moves ${sgn(cex.shift, 3)} over ${cex.n} rows: a venue, not a launch.`;
 $('held-aside').append(heldBlock());
 })();
 function heldBlock() {
@@ -256,13 +268,16 @@ const HOURS = F.min.reduce((s, x) => s + x, 0) / 60;
 const rp = { t: F.ticket, d: F.drop, w: 0 };
 function planFor(r) {
 const f = r[C.farm];
-const hold = rp.w || f.hold;
+const hold = rp.w ? rp.w * 7 : f.hold;
 const carry = Math.round(rp.t * F.tbill * hold / 365 * 100) / 100;
 const exposure = Math.round(rp.t * r[C.imp] / Math.max(r[C.tvl], D.floor));
 const gross = Math.round(exposure * rp.d);
 const net = (cen(gross) - cen(f.gas) - cen(carry)) / 100;
 return { hold, carry, exposure, gross, net, perHour: net / HOURS, tier: net > carry ? 'farm' : net > 0 ? 'marginal' : 'skip' };
 }
+// The default plan each row started from, so a reprice can show its own delta.
+const A0 = new Map(R.map((r) => [r[C.slug], planFor(r)]));
+let picked = R[0];
 const expanded = new Set();
 const tbody = $('rows');
 $('nores').hidden = true;
@@ -422,9 +437,17 @@ $('boardcount').textContent = `${keep.length} of ${D.liveList.length} live-token
 }
 function draw() {
 const rows = marked();
-const tot = rows.reduce((s, r) => s + planFor(r).net, 0);
+const plans = rows.map((r) => planFor(r));
+const tot = plans.reduce((s, q) => s + q.net, 0);
+const dTot = tot - rows.reduce((s, r) => s + A0.get(r[C.slug]).net, 0);
+const secs = plans.reduce((s, q) => s + q.hold, 0) * 86400;
+const carryT = plans.reduce((s, q) => s + q.carry, 0);
+const gasT = rows.reduce((s, r) => s + r[C.farm].gas, 0);
+const moved = plans.filter((q, i) => q.net !== A0.get(rows[i][C.slug]).net).length;
 $('rp-sum').textContent = '';
-$('rp-sum').append('board net ', el('b', cls(tot), money(tot)), ' · ', ph(tot / HOURS));
+$('rp-sum').append('board net ', el('b', cls(tot), money(tot)), ' · ', ph(tot / HOURS),
+' · Δ', el('b', cls(dTot), money(dTot)), ' · ', nf(secs), 's hold · carry ', cents(carryT),
+' · gas ', cents(gasT), ' · ', moved, '/', rows.length, ' repriced');
 tabBtns[0].classList.toggle('on', !liveOn);
 tabBtns[1].classList.toggle('on', liveOn);
 $('board-table').hidden = liveOn;
@@ -458,18 +481,31 @@ draw();
 t.append(xb, el('span', '', r[C.name]), el('span', 'badge ' + BADGE[r[C.badge]],
 r[C.badge] === 1 ? 'OFF' : BADGE[r[C.badge]]));
 t.append(el('div', 'blurb', `${r[C.cat]} · ${r[C.chain]}`));
+t.title = `${r[C.name]} · ${r[C.cat]} · ${r[C.chain]}`;
 const od = el('td', 'n');
 const bar = el('span', 'oddsbar');
 const fill = el('i');
 fill.style.width = Math.round(Math.min(1, p) * 100) + '%';
 bar.append(fill);
-od.append(document.createTextNode(p.toFixed(2)), bar);
+const lo = S.mult.lo50, hi = S.mult.hi50;
+const rng = el('span', 'oddsbar range');
+const rf = el('i');
+const a0 = Math.min(1, Math.max(0, p * lo));
+const a1 = Math.min(1, Math.max(0, p * hi));
+rf.style.left = Math.round(a0 * 100) + '%';
+rf.style.width = Math.max(3, Math.round((a1 - a0) * 100)) + '%';
+rng.title = `implied P25–P75 ${usd2(r[C.b25])}–${usd2(r[C.b75])} · odds ${(p * lo).toFixed(3)}–${(p * hi).toFixed(3)}`;
+rng.append(rf);
+od.append(el('div', 'odv', `${Math.round(p * 100)}%`), bar);
+od.append(el('div', 'rr dim', `${rankRange(r)} of ${R.length}`), rng);
 const q = planFor(r);
 const farm = el('td', 'n fcell');
 farm.title = `${q.tier}: ${usd2(q.gross)} − ${usd2(f.gas)} gas − ${usd2(q.carry)} carry = ${money(q.net)} · ${q.hold}d`;
 const ft = el('div', 'ft');
 ft.append(el('span', 'tier ' + q.tier, q.tier), el('b', cls(q.net), money(q.net)));
-farm.append(ft, el('div', 'fh', `${ph(q.perHour)} · ${q.hold}d · ${usd(rp.t)}·${(rp.d * 100).toFixed(0)}%`));
+const dNet = q.net - A0.get(r[C.slug]).net;
+farm.append(ft, el('div', 'fh', `${ph(q.perHour)} · ${q.hold}d`));
+if (dNet) farm.append(el('div', 'fh ' + cls(dNet), `Δ${money(dNet)} · ${nf(q.hold * 86400)}s`));
 tr.append(
 el('td', 'rank', String(r[C.rank])), t,
 el('td', 'n', usd(r[C.tvl])),
@@ -480,12 +516,13 @@ od,
 el('td', 'n', usd2(r[C.imp])),
 farm,
 );
-tr.onclick = () => { location.hash = '#/r/' + r[C.rank]; };
-tr.onkeydown = (ev) => { if (ev.key === 'Enter') location.hash = '#/r/' + r[C.rank]; };
+tr.onclick = () => { peekAt(r); };
+tr.onkeydown = (ev) => { if (ev.key === 'Enter') peekAt(r); };
 frag.append(tr);
 if (open) frag.append(subRow(r));
 }
 tbody.append(frag);
+if (rows.length && !rows.includes(picked)) { picked = rows[0]; peekDraw(); }
 $('nores').hidden = rows.length > 0;
 $('boardcount').textContent = `${rows.length} of ${R.length} rows`;
 stateLine(rows.length);
@@ -496,7 +533,40 @@ th.setAttribute('aria-sort', on ? (sort.dir > 0 ? 'ascending' : 'descending') : 
 th.querySelector('.caret').textContent = on ? (sort.dir > 0 ? '▲' : '▼') : '';
 }
 }
+stripFarm();
+function peekAt(r) {
+picked = r;
+for (const tr of document.querySelectorAll('#rows tr.row')) tr.classList.toggle('on', tr.children[0].textContent === String(r[C.rank]));
+peekDraw();
+}
+function peekDraw() {
+const r = picked;
+const b = $('peek');
+b.textContent = '';
+b.append(el('h3', '', `row ${r[C.rank]} of ${R.length}`));
+b.append(el('div', 'pname2', r[C.name]), el('div', 'psub', `${r[C.cat]} · ${r[C.chain]} · ${BADGE[r[C.badge]]} · ${r[C.age] === null ? 'undated' : nf(r[C.age]) + 'd'}`));
+const q = planFor(r);
+const add = (k, v) => {
+const d = el('div', 'prow');
+d.append(el('span', '', k), el('b', '', v));
+b.append(d);
+};
+add('implied P25–P75', `${usd2(r[C.b25])}–${usd2(r[C.b75])}`);
+add('implied P10–P90', `${usd2(r[C.b10])}–${usd2(r[C.b90])}`);
+add('rank range P10–P90', `${rankRange(r)} of ${R.length}`);
+add('odds', `${Math.round(r[C.odds] * 100)}% (${r[C.odds].toFixed(6)})`);
+add('worth', usd2(r[C.worth]));
+add('farm verdict', q.tier);
+add('farm net', money(q.net));
+add('net per hour', ph(q.perHour));
+add('hold · ticket', `${q.hold}d · ${usd(rp.t)}`);
+b.append(el('p', 'pnote', `worth × odds = ${usd2(r[C.worth])} × ${r[C.odds].toFixed(6)} = ${usd2(r[C.imp])} · gap ${usd2(Math.abs(Math.round(r[C.worth] * r[C.odds]) - r[C.imp]))}. The band is measured spread, not a dollar interval.`));
+const go = el('button', 'xbtn', 'open the full row →');
+go.onclick = () => { location.hash = '#/r/' + r[C.rank]; };
+b.append(go);
+}
 draw();
+peekAt(picked);
 const cap = { v: rp.t };
 const carryAt = (capUsd, hold) => Math.round(capUsd * F.tbill * hold / 365 * 100) / 100;
 function gasCents(gas) {
