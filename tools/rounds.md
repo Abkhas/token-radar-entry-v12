@@ -5,6 +5,37 @@ four audits and records what it found. Tools: `tools/playtest.sh` (rendered
 behavior at 320-1440 px and the detail/filtered routes), the exact-math audit
 (re-derives the board from the snapshot), and the contrast probe.
 
+## Round 46-3
+- Final build: `token radar v46`, 758 protocols, 40 watched, 198 ranked; dossier
+  text 65,505 B of 65,536 (cut inside app.js, index.html left out), hash-matched.
+- Shots: the three 1440 screenshots re-taken and identical in `screenshots/` and
+  `out/screenshots/` (191,796/125,843/254,869 B); the cover shot was viewed: the
+  whole loop in one 1440x1000 frame, 12 board rows, 6/6 claims true.
+- Checks: `tools/endproof-check.sh` ok, playtest clean at 390/768/1440 (30
+  assertions true, no overflow, no errors), the board audit ROUND CLEAN and the
+  round 46 audit AUDIT CLEAN 15/15.
+
+## Round 46-2
+- Calibration made auditable: the decile table and the SVG curve are drawn from
+  `held.cal`, and the note's ECE is re-derived from the table (0.1408, exactly),
+  with the weighted bias +0.0142 and the worst decile (8, at 0.2839) named. The
+  playtest re-derives it in the page: `calibration rows 10 dots 10 ece 0.1408`.
+- The farm profile the bracket is paid on is printed in the peek: $5,000 ticket,
+  4 positions max, $5K reserve, 10% drop, 4.3% T-bill, 11 gas steps over 1.67 h
+  hands-on, carry $17.67/$26.51/$35.34 at 30/45/60 days. Playtest `profile ...
+  equal true`.
+- The coefficient table carries one row per term plus the intercept: the odds
+  contribution, x e^coef, the full-stage d'AUC and wins where a test exists, and
+  the held-out LOO d'Brier fallback tagged (LOO); the ablation column is that
+  same d'Brier. The page's z on a row equals the shipped z to 4 decimals.
+
+## Round 46-1
+- Added the odds-stage coefficient table, the calibration block (decile table +
+  SVG curve + slope/intercept/ECE note) and the farm profile line, all from
+  data.js fields already shipped; the audit `tmp/audit46.js` checks the
+  coefficients, the ablation sources, the ECE re-derivation, the profile and the
+  bracket against data.js: AUDIT CLEAN 15/15.
+
 ## Round 45-3
 - Final build: `token radar v45`, 758 protocols, 40 watched, 198 ranked; dossier
   text 65,492 B of 65,536 (cut inside app.js, index.html left out), hash-matched.

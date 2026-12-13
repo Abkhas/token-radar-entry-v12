@@ -273,6 +273,58 @@ const cex = O.shifts[0];
 $('shift-note').textContent =
 `Mean pre-token odds before and after the block. Exchange moves ${sgn(cex.shift, 3)} over ${cex.n} rows: a venue, not a launch.`;
 $('held-aside').append(heldBlock());
+// The coefficients: the fitted line term by term, each with its ablation. e^coef is the odds
+// multiplier per unit of the column (per category for a leaf, per flag for watch/undated).
+const coefTb = $('tbl-coef').tBodies[0];
+const looOf = Object.fromEntries(D.held.loo.map((t) => [t.term, t]));
+const abOf = (k) => E.terms.find((t) => t.term === k) ?? looOf[k] ?? null;
+O.cols.forEach((k, i) => {
+const c = O.coef[i];
+const ab = abOf(k);
+const loo = ab !== null && !E.terms.some((t) => t.term === k);
+const tr = el('tr');
+tr.append(el('td', '', labelOf(k)), el('td', 'n', sgn(c, 3)), el('td', 'n', '×' + Math.exp(c).toFixed(2)),
+el('td', 'n', ab ? p4(ab.d_brier) : '—'), el('td', 'n', ab ? p4(ab.d_auc) : '—'),
+el('td', 'n', ab ? `${ab.wins}/${loo ? D.held.runs : E.runs}` : '—'),
+el('td', 'v ' + (ab && ab.verdict === 'kept' ? 'v-kept' : 'v-out'), !ab ? 'no test' : (ab.verdict === 'kept' ? 'ships' : 'dropped') + (loo ? ' (LOO)' : '')));
+coefTb.append(tr);
+});
+const trI = el('tr');
+trI.append(el('td', '', 'intercept'), el('td', 'n', sgn(O.intercept, 3)), el('td', 'n', `${pct(sig(O.intercept))} base`),
+el('td', 'n', '—'), el('td', 'n', '—'), el('td', 'n', '—'), el('td', 'v', 'at zero terms'));
+coefTb.append(trI);
+const catLeaves = D.held.loo.filter((t) => t.term.startsWith('cat:'));
+$('coef-note').textContent =
+`odds = σ(${O.intercept.toFixed(4)} + Σ coef × column). A positive coef raises the odds; the category leaves sum to ${p4(D.held.cat.leaves)} ΔBrier one at a time, the block in one refit to ${p4(D.held.cat.block)} (their ${Math.abs(D.held.cat.gap).toFixed(4)} interaction). Largest leaf ${labelOf(catLeaves.reduce((a, t) => t.d_brier < a.d_brier ? t : a).term)} ${p4(catLeaves.reduce((a, t) => t.d_brier < a.d_brier ? t : a).d_brier)}, placebo ${p4(E.placebo.brier - E.base.brier)} (inside the ${E.floor.toFixed(4)} floor).`;
+// Calibration: the decile table and its curve, drawn from the same digits.
+const Hc = D.held.calib;
+const calTb = $('tbl-cal').tBodies[0];
+D.held.cal.forEach((c, i) => {
+const tr = el('tr');
+tr.append(el('td', '', String(i + 1)), el('td', 'n', pct(c.pred)), el('td', 'n ' + (c.gap < 0 ? 'neg' : 'pos'), pct(c.real)), el('td', 'n', String(c.n)));
+calTb.append(tr);
+});
+const svg = $('cal-svg');
+const NS = 'http://www.w3.org/2000/svg';
+const mk = (t, at) => { const n = document.createElementNS(NS, t); for (const [k, v] of Object.entries(at)) n.setAttribute(k, String(v)); svg.append(n); return n; };
+const X = (x) => 30 + x * 260, Y = (y) => 160 - y * 140;
+mk('line', { x1: X(0), y1: Y(0), x2: X(1), y2: Y(1), stroke: '#cfc5ae', 'stroke-dasharray': '3 3' });
+mk('line', { x1: X(0), y1: Y(0), x2: X(0), y2: Y(1), stroke: '#948a7b' });
+mk('line', { x1: X(0), y1: Y(0), x2: X(1), y2: Y(0), stroke: '#948a7b' });
+for (const v of [0.5, 1]) {
+mk('text', { x: X(v), y: Y(0) + 14, 'text-anchor': 'middle', 'font-size': 9, fill: '#6f665a' }).textContent = pct(v, 0);
+mk('text', { x: X(0) - 4, y: Y(v) + 3, 'text-anchor': 'end', 'font-size': 9, fill: '#6f665a' }).textContent = pct(v, 0);
+}
+const pts = D.held.cal.map((c) => `${X(c.pred).toFixed(1)},${Y(c.real).toFixed(1)}`).join(' ');
+mk('polyline', { points: pts, fill: 'none', stroke: '#2e6fae', 'stroke-width': 1.5 });
+D.held.cal.forEach((c) => mk('circle', { cx: X(c.pred), cy: Y(c.real), r: 2.6, fill: c.gap < 0 ? '#b07a1c' : '#178a5c' }));
+mk('text', { x: X(0), y: Y(0) + 26, 'font-size': 9, fill: '#6f665a' }).textContent = 'x predicted · y seen';
+const calN = D.held.cal.reduce((a, c) => a + c.n, 0);
+const eceRe = D.held.cal.reduce((a, c) => a + c.n * Math.abs(c.gap), 0) / calN;
+const biasRe = D.held.cal.reduce((a, c) => a + c.n * c.gap, 0) / calN;
+const worst = D.held.cal.map((c, i) => [i + 1, Math.abs(c.gap)]).sort((a, b) => b[1] - a[1])[0];
+$('cal-note').textContent =
+`Slope ${Hc.slope.toFixed(2)} on rows (${Hc.slope_decile.toFixed(2)} on deciles), intercept ${Hc.intercept.toFixed(2)}, ECE ${Hc.ece.toFixed(3)} on rows and ${eceRe.toFixed(4)} re-derived from this table (the shipped ${Hc.ece_decile.toFixed(4)}). Above 1 the odds are too flat. Weighted bias ${biasRe > 0 ? '+' : ''}${biasRe.toFixed(4)}; worst decile ${worst[0]} at ${pct(worst[1])} off. a decile lands above the line (green) when it is seen more often than predicted.`;
 })();
 function heldBlock() {
 const H = D.held;
@@ -757,6 +809,9 @@ renderFork(fb, r);
 b.append(fb);
 b.append(el('p', 'pnote',
 `Both branches exact at the ${usd(F.ticket)} ticket from the row's shipped farm digits: now = gross − gas − carry, wait = net plus one week of gross minus carry. The kept branch is the only one left in the DOM.`));
+// The profile the bracket is paid on: the plan constants, then the carry at three holds.
+b.append(el('p', 'pnote',
+`Profile: $${nf(F.ticket)} ticket, ${F.max} positions max, ${usd(F.reserve)} reserve, ${pct(F.drop, 0)} drop, ${pct(F.tbill, 1)} T-bill, ${F.gas_tx} gas steps over ${(F.min.reduce((a, x) => a + x, 0) / 60).toFixed(2)} h hands-on; carry ${cents(F.carry30)} / ${cents(F.carry45)} / ${cents(F.carry60)} at 30 / 45 / 60 days on this ticket.`));
 if (!SHOT) {
 b.append(el('p', 'pnote', `worth × odds = ${usd2(r[C.worth])} × ${r[C.odds].toFixed(6)} = ${usd2(r[C.imp])} · gap ${usd2(Math.abs(Math.round(r[C.worth] * r[C.odds]) - r[C.imp]))}. The band is measured spread, not a dollar interval.`));
 const go = el('button', 'xbtn', 'open the full row →');
