@@ -690,8 +690,9 @@ cell('Σ implied', usd(fk.board_total),
 `the same total the worth × odds cell re-runs row by row: ${usd(check.shipped)}`);
 cell('ghost rebuild', `${usd(fk.ghost.delta)} ours minus ghost`,
 `${fk.ghost.match}/${fk.ghost.rows} rows match the shipped base to 1e-6, max residual ${fk.ghost.max} · ${fk.ghost.stage}`);
+const ftWeek = R.filter((r) => r[C.farm].tier === 'farm').reduce((a, r) => { const x = forkOf(r); return a + (x.state === 'priced' || x.state === 'flat' ? Math.round((cen(r[C.farm].gross) - cen(r[C.farm].carry)) * 7 / r[C.farm].hold) : 0); }, 0);
 cell('farm tier', `${money(ft.gross)} − ${money(ft.gas)} − ${money(ft.carry)} = ${money(ft.net)}`,
-`${ft.n} farm rows, one week at the ticket; net is what the tier adds after gas and carry`);
+`${ft.n} farm rows, one week at the ticket: one week pays ${money(ftWeek / 100)} bracketed, so the wait = ${money(ft.net)} + ${money(ftWeek / 100)} = ${money(Math.round(ft.net * 100 + ftWeek) / 100)}; net is what the tier adds after gas and carry`);
 cell('standing', `${O.cmp.prior.brier.toFixed(6)} / ${O.cmp.prior.auc.toFixed(6)}`,
 `Brier / AUC against the base stage ${O.cmp.base.brier.toFixed(6)} / ${O.cmp.base.auc.toFixed(6)}; the fork does not move either`);
 })();
@@ -1124,8 +1125,9 @@ const farmRow = R.find((r) => planFor(r).tier === 'farm');
 if (farmRow) peekAt(farmRow);
 // The end proof in one line, every figure from data.js, nothing typed.
 const fk = D.fork, ft = fk.farm_total, e = O.cmp;
+const weekSum = R.filter((r) => r[C.farm].tier === 'farm').reduce((a, r) => { const x = forkOf(r); return a + (x.state === 'priced' || x.state === 'flat' ? Math.round((cen(r[C.farm].gross) - cen(r[C.farm].carry)) * 7 / r[C.farm].hold) : 0); }, 0);
 const ep = el('p', 'endproof',
-`End proof, re-run on this page: fork picks ${fk.farm_now} now / ${fk.farm_wait} wait / ${fk.unpriced} unpriced (${fk.now} now / ${fk.wait} wait over all rows) · live-branch net ${usd2(fk.live_net)} · ghost Δ ${usd(fk.ghost.delta)} (${fk.ghost.match}/${fk.ghost.rows} rows) · Σ implied ${usd(fk.board_total)} = ${usd(check.shipped)} · farm tier ${money(ft.gross)} − ${money(ft.gas)} − ${money(ft.carry)} = ${money(ft.net)} · Brier ${e.prior.brier.toFixed(6)} / AUC ${e.prior.auc.toFixed(6)}, unchanged by the fork (base ${e.base.brier.toFixed(6)} / ${e.base.auc.toFixed(6)})`);
+`End proof, re-run on this page: fork picks ${fk.farm_now} now / ${fk.farm_wait} wait / ${fk.unpriced} unpriced (${fk.now} now / ${fk.wait} wait over all rows) · live-branch net ${usd2(fk.live_net)} · ghost Δ ${usd(fk.ghost.delta)} (${fk.ghost.match}/${fk.ghost.rows} rows) · Σ implied ${usd(fk.board_total)} = ${usd(check.shipped)} · farm tier ${money(ft.gross)} − ${money(ft.gas)} − ${money(ft.carry)} = ${money(ft.net)} + ${money(weekSum / 100)} = ${money(Math.round(ft.net * 100 + weekSum) / 100)} wait · Brier ${e.prior.brier.toFixed(6)} / AUC ${e.prior.auc.toFixed(6)}, unchanged by the fork (base ${e.base.brier.toFixed(6)} / ${e.base.auc.toFixed(6)})`);
 $('proof').after(ep);
 }
 $('foot-1').textContent =
