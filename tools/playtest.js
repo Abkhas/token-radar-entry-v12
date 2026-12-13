@@ -174,5 +174,56 @@
   }
   for (const id of ['rp-t', 'rp-d']) { const sel = document.getElementById(id); if (sel) { sel.selectedIndex = 0; sel.dispatchEvent(new Event('change')); } }
 
+  // Back to the shipped plan first: the reprice selects above left a $1K ticket behind.
+  rp.t = F.ticket; rp.d = F.drop; rp.w = 0; draw();
+  // Fork: both branches for every farm-tier row, from the same function the page draws.
+  const farmRows = R.filter((r) => planFor(r).tier === 'farm');
+  let forkBad = 0;
+  for (const r of farmRows) {
+    const x = forkOf(r), f = r[C.farm];
+    // net now = gross - gas - carry from the shipped digits, and it equals the shipped net.
+    if (Math.round(x.now * 100) !== Math.round(cen(f.gross) - cen(f.gas) - cen(f.carry))) forkBad++;
+    if (Math.round(x.now * 100) !== Math.round(f.net * 100)) forkBad++;
+    // wait one week = now + 7/hold*(gross - carry).
+    if (Math.round(x.wait1 * 100) !== Math.round(x.now * 100 + 7 / f.hold * (cen(f.gross) - cen(f.carry)))) forkBad++;
+    if (Math.round(x.delta1 * 100) !== Math.round(x.wait1 * 100) - Math.round(x.now * 100)) forkBad++;
+    const want = x.cross > 0 && x.cross <= f.hold / 7 ? 'wait' : 'now';
+    log('fork', r[C.rank], JSON.stringify(r[C.name]), 'now', x.now.toFixed(2), 'wait', x.wait1.toFixed(2), 'delta', x.delta1.toFixed(2), 'k*', x.cross, 'pick', x.pick, 'rule', want, 'ok', x.pick === want);
+  }
+  log('fork-now-eq-net', forkBad === 0 ? 'all ' + farmRows.length : forkBad + ' rows differ');
+
+  // Pick deletion: keeping a branch removes the other card from the DOM, not just from view.
+  if (farmRows[0]) {
+    peekAt(farmRows[0]);
+    const box = document.querySelector('#peek .fbox');
+    const cards = () => [...box.querySelectorAll('.fcard')].map((c) => c.dataset.fork).join('+');
+    box.querySelector('.fcard.now .xbtn').click();
+    log('fork-dom-keep-now', cards(), 'wait-gone', !document.querySelector('#peek [data-fork="wait"]'));
+    box.querySelector('.xbtn.reset').click();
+    box.querySelector('.fcard.wait .xbtn').click();
+    log('fork-dom-keep-wait', cards(), 'now-gone', !document.querySelector('#peek [data-fork="now"]'));
+    box.querySelector('.xbtn.reset').click();
+    log('fork-dom-reset', cards());
+  }
+
+  // End proof: the printed totals are the sums of the same function, recomputed here.
+  const pcs = [...document.querySelectorAll('#proof .pc')];
+  const cellB = (k) => pcs.find((p) => p.querySelector('.k').textContent === k)?.querySelector('b')?.textContent ?? '';
+  const tierNet = farmRows.reduce((a, r) => a + Math.round(forkOf(r).now * 100), 0) / 100;
+  const tierGross = farmRows.reduce((a, r) => a + cen(r[C.farm].gross), 0) / 100;
+  const tierGas = farmRows.reduce((a, r) => a + cen(r[C.farm].gas), 0) / 100;
+  const tierCarry = farmRows.reduce((a, r) => a + cen(r[C.farm].carry), 0) / 100;
+  const impSum = R.reduce((a, r) => a + r[C.imp], 0);
+  const gDelta = R.reduce((a, r) => a + r[C.imp] - ghostImp(r), 0);
+  const picks = R.map((r) => forkOf(r).pick);
+  const nNow = picks.filter((p) => p === 'now').length, nWait = picks.filter((p) => p === 'wait').length;
+  const fNow = farmRows.filter((r) => forkOf(r).pick === 'now').length, fWait = farmRows.length - fNow;
+  log('proof-farm-tier', JSON.stringify(cellB('farm tier')), 'sums', money(tierGross), money(tierGas), money(tierCarry), money(tierNet),
+    'equal', cellB('farm tier') === `${money(tierGross)} − ${money(tierGas)} − ${money(tierCarry)} = ${money(tierNet)}`);
+  log('proof-implied', JSON.stringify(cellB('Σ implied')), 'sum', usd(impSum), 'equal', cellB('Σ implied') === usd(impSum));
+  log('proof-ghost', JSON.stringify(cellB('ghost rebuild')), 'sum', usd(gDelta), 'equal', cellB('ghost rebuild').startsWith(usd(gDelta)));
+  log('proof-picks', JSON.stringify(cellB('fork picks')), 'computed', `${nNow} now / ${nWait} wait / 0 unpriced`, 'farm', `${fNow} now / ${fWait} wait`,
+    'equal', cellB('fork picks') === `${nNow} now / ${nWait} wait / 0 unpriced`);
+
   log('errors', JSON.stringify(errs));
 })();

@@ -13,6 +13,8 @@ imp: 10, p10: 11, p90: 12, mcap: 13, ln: 14, contrib: 15, base: 16, z: 17, rank:
 chains: 20, b25: 21, b75: 22, b10: 23, b90: 24,
 };
 const R = D.rows;
+// ?shot=cover stages the page so one 1440 frame holds the whole loop.
+const SHOT = new URLSearchParams(location.search).get('shot') === 'cover';
 const F = D.farm;
 const P = D.value;
 const O = D.odds;
@@ -45,6 +47,20 @@ const pretty = (n) => n.startsWith('cat')
 const cls = (n) => (n < 0 ? 'neg' : 'pos');
 const worth = (lnTvl, cat) => Math.exp(P.a + P.b * lnTvl + (OFF.get(cat) || 0));
 const sig = (z) => 1 / (1 + Math.exp(-z));
+// The rival ghost: the base stage (six population terms, no category block) rebuilt from the
+// shipped digits. The chain count is the first three chains, the only slice data.js carries.
+const ghostOf = (r) => {
+const feat = [
+r[C.ln],
+Math.log((r[C.age] === null ? 365 : r[C.age]) + 1),
+r[C.age] === null ? 1 : 0,
+(r[C.chg] ?? 0) / 100,
+Math.log(new Set((r[C.chains] || []).map((x) => x[0])).size + 1),
+r[C.badge] === 0 ? 1 : 0,
+];
+return sig(O.base_intercept + feat.reduce((a, x, k) => a + x * O.base_coef[k], 0));
+};
+const ghostImp = (r) => Math.round(worth(r[C.ln], r[C.cat]) * Number(ghostOf(r).toFixed(6)));
 const zOf = (r) => r[C.contrib].reduce((a, b) => a + b, O.intercept);
 const oddsOf = (r) => sig(zOf(r));
 const baseOdds = (r) => r[C.base];
@@ -88,7 +104,7 @@ $('boundary-why').textContent =
 `by ${(bb['7-day growth'][2] - P.two).toFixed(3)} and ${(bb['ln age'][2] - P.two).toFixed(3)}`;
 })();
 (function angle() {
-$('hook').textContent = `Find ${D.counts.ranked} pre-token projects among ${D.counts.ledger}, price each, rank them, farm the best, prove every digit.`;
+$('hook').textContent = `TOKEN RADAR - farm now or wait, both branches priced from the model: ${D.counts.ledger} protocols (${D.counts.ranked} ranked, ${D.counts.live} live, ${D.counts.aside} aside), ${D.tpl.length} farm steps, ${D.terms.length} odds terms (${D.terms.filter((x) => x.verdict === 'kept').length} above the bar), dBrier ${O.cmp.delta_brier} in ${O.cmp.wins}/${O.cmp.runs} splits`;
 const stages = [
 ['find', `${D.counts.ledger} read`, `${D.counts.ranked} pre-token kept`],
 ['price', 'worth × odds', `a ${P.a} · b ${P.b} · λ ${O.lambda}`],
@@ -102,13 +118,31 @@ const d = el('div', 'stage');
 d.append(el('i', '', n), el('b', '', big), el('span', '', sub));
 $('loop').append(d);
 }
-$('strip-rival').append(el('i', '', 'rival ghosts'),
-' what this sheet answers that the other dashboard spends its first screen on: ', el('b', '', 'turn 0'),
-' the starter opens on a title before the board; here the first screen is numbers — miss, honesty, terms, Brier/AUC, the 758 ledger, the board with its plan and fork, and the proof, before prose you scroll to. ',
-el('span', 'dim', 'a named ghost is a shape of the house anchors, never a claimed score.'));
-$('strip-spec').append(el('i', '', 'spec'),
-`${D.counts.ledger} = ${D.counts.live} + ${D.counts.ranked} + ${D.counts.aside} · ${R.length} ranked rows · ${D.counts.watch} watchlist · `,
-`${D.liveList.length} live-token protocols · ${D.terms.length} tested terms · ${D.tiers.farm} farm / ${D.tiers.marginal} marginal / ${D.tiers.skip} skip · snapshot ${D.as_of}`);
+const c = D.counts, e = O.cmp;
+$('strip-spec').append(el('i', '', 'spec'), [
+`${c.ledger} = ${c.ranked} ranked + ${c.live} live + ${c.aside} aside`,
+`watch ${c.watch}`, `off ${c.off}`, `early ${c.early}`,
+`farm ${D.tiers.farm} / marginal ${D.tiers.marginal} / skip ${D.tiers.skip} / strict ${D.tiers.strict}`,
+`${D.terms.length} terms, ${D.terms.filter((x) => x.verdict === 'kept').length} above the bar`,
+`dBrier ${e.delta_brier} +- ${e.se}, ${e.wins}/${e.runs}`,
+`Brier ${e.prior.brier.toFixed(6)} vs ${e.base.brier.toFixed(6)}`,
+`AUC ${e.prior.auc.toFixed(6)} vs ${e.base.auc.toFixed(6)}`,
+].join(' | '));
+// The rival ghost: the base stage rebuilt on this page from the shipped digits, row by row.
+const gh = D.fork.ghost;
+let run = 0;
+const series = R.slice(0, 5).map((r) => {
+const gi = ghostImp(r);
+run += r[C.imp] - gi;
+return `#${r[C.rank]} ${r[C.name]} ${usd(r[C.imp])} vs ${usd(gi)} · Δ ${usd(run)}`;
+});
+const runAll = R.reduce((a, r) => a + r[C.imp] - ghostImp(r), 0);
+$('strip-rival').append(el('i', '', 'rival ghost · ' + gh.stage),
+` the base stage (six population terms, no category block) re-priced here from the shipped digits: `,
+el('b', '', `${gh.match} of ${R.length} match the shipped base to 1e-6`),
+` · max residual ${gh.max} · running Δ ${usd(runAll)} over all ${R.length} rows, ours minus ghost. `,
+el('span', 'dim', series.join(' · ') + ' · '),
+`standing ${e.prior.brier.toFixed(6)}/${e.prior.auc.toFixed(6)} vs ${e.base.brier.toFixed(6)}/${e.base.auc.toFixed(6)} (ours vs ghost Brier/AUC).`);
 })();
 (function strip() {
 const c = D.counts, e = O.cmp, H = D.held;
@@ -300,6 +334,60 @@ return { hold, carry, exposure, gross, net, perHour: net / HOURS, tier: net > ca
 }
 // The default plan each row started from, so a reprice can show its own delta.
 const A0 = new Map(R.map((r) => [r[C.slug], planFor(r)]));
+// The fork: farm now vs wait one week, both from the row's shipped farm digits (the same
+// expression lib/farm.ts runs at build time). net_now is the banner net by construction.
+const forkOf = (r) => {
+const f = r[C.farm];
+const nowC = cen(f.gross) - cen(f.gas) - cen(f.carry);
+const weekC = Math.round((cen(f.gross) - cen(f.carry)) * 7 / f.hold);
+const now = nowC / 100, wait1 = (cen(f.net) + weekC) / 100, week = weekC / 100, delta1 = wait1 - now;
+const perHour = Math.round(now / HOURS * 100) / 100;
+let state = 'priced', cross = null, bleed = null;
+if (cen(f.gross) === cen(f.carry)) state = 'flat';
+else if (f.gross < f.carry) { state = 'bleeds'; bleed = Math.round(-week * 100) / 100; }
+else cross = Math.round(-f.net * f.hold / (7 * (f.gross - f.carry)) * 100) / 100;
+const pick = state === 'priced' && cross > 0 && cross <= f.hold / 7 ? 'wait' : 'now';
+return { state, now, wait1, week, delta1, cross, bleed, hold: f.hold, perHour, pick };
+};
+// The branch the fork keeps is the only one left in the DOM after a pick, per row.
+const PICK = new Map();
+function forkCard(r, side, x, box) {
+const f = r[C.farm];
+const card = el('div', 'fcard ' + side);
+card.dataset.fork = side;
+const head = el('div', 'fhead');
+head.append(el('span', 'fname', side === 'now' ? 'farm now' : 'wait 1 week'),
+el('b', cls(side === 'now' ? x.now : x.wait1), money(side === 'now' ? x.now : x.wait1)));
+card.append(head);
+card.append(el('div', 'fline', side === 'now'
+? `${cents(f.gross)} gross − ${cents(f.gas)} gas − ${cents(f.carry)} carry`
+: `${money(x.delta1)} vs now · ${ph(x.wait1 / HOURS)}`));
+card.append(el('div', 'fline', side === 'now'
+? `${ph(x.perHour)} · exits at hold ${x.hold}d`
+: x.state === 'bleeds' ? `wait bleeds ${cents(x.bleed)} a week: carry outruns gross`
+: x.state === 'flat' ? 'flat: gross equals carry, waiting adds nothing'
+: `k* ${x.cross} weeks · ${x.cross <= 0 ? 'already past break-even, so waiting loses'
+: x.pick === 'wait' ? `pays for ${x.cross} weeks, inside the ${x.hold}d hold`
+: `pays for ${x.cross} weeks, beyond the ${x.hold}d hold`}`));
+const kept = PICK.get(r[C.slug]) === side;
+const btn = el('button', 'xbtn' + (kept ? ' on' : ''), kept ? 'kept' : 'keep this branch');
+btn.disabled = kept;
+btn.onclick = () => { PICK.set(r[C.slug], side); renderFork(box, r); };
+card.append(btn);
+return card;
+}
+function renderFork(box, r) {
+const x = forkOf(r);
+const picked = PICK.get(r[C.slug]) || null;
+box.textContent = '';
+if (picked !== 'wait') box.append(forkCard(r, 'now', x, box));
+if (picked !== 'now') box.append(forkCard(r, 'wait', x, box));
+if (picked) {
+const back = el('button', 'xbtn reset', 'show both');
+back.onclick = () => { PICK.delete(r[C.slug]); renderFork(box, r); };
+box.append(back);
+}
+}
 let picked = R[0];
 const expanded = new Set();
 const tbody = $('rows');
@@ -459,7 +547,8 @@ $('nores').hidden = keep.length > 0;
 $('boardcount').textContent = `${keep.length} of ${D.liveList.length} live-token protocols`;
 }
 function draw() {
-const rows = marked();
+let rows = marked();
+if (SHOT) rows = rows.filter((r) => planFor(r).tier === 'farm').slice(0, 8);
 const plans = rows.map((r) => planFor(r));
 const tot = plans.reduce((s, q) => s + q.net, 0);
 const dTot = tot - rows.reduce((s, r) => s + A0.get(r[C.slug]).net, 0);
@@ -535,6 +624,8 @@ ft.append(el('span', 'tier ' + q.tier, q.tier), el('b', cls(q.net), money(q.net)
 const dNet = q.net - A0.get(r[C.slug]).net;
 farm.append(ft, el('div', 'fh', `${ph(q.perHour)} · ${q.hold}d`));
 if (dNet) farm.append(el('div', 'fh ' + cls(dNet), `Δ${money(dNet)} · ${nf(q.hold * 86400)}s`));
+const fx = forkOf(r);
+farm.append(el('div', 'fh', `fork ${fx.pick} ${usd(fx.pick === 'wait' ? fx.wait1 : fx.now)}`));
 tr.append(
 el('td', 'rank', String(r[C.rank])), t,
 el('td', 'n', usd(r[C.tvl])),
@@ -553,7 +644,7 @@ if (open) frag.append(subRow(r));
 tbody.append(frag);
 if (rows.length && !rows.includes(picked)) { picked = rows[0]; peekDraw(); }
 $('nores').hidden = rows.length > 0;
-$('boardcount').textContent = `${rows.length} of ${R.length} rows`;
+$('boardcount').textContent = SHOT ? `${rows.length} farm rows of ${D.tiers.farm} (cover shot)` : `${rows.length} of ${R.length} rows`;
 stateLine(rows.length);
 for (const th of HEAD) {
 const on = th.dataset.k === sort.key;
@@ -586,6 +677,17 @@ cell('odds fit', `${O.cmp.base.brier.toFixed(4)} → ${O.cmp.prior.brier.toFixed
 cell('watchlist', `${D.counts.watch}/${D.counts.watch}`, 'every named row is on the board');
 cell('farm plan', `${D.tiers.farm} · ${D.tiers.marginal} · ${D.tiers.skip}`,
 `${usd(F.ticket)} ticket · ${(F.drop * 100).toFixed(0)}% drop · ${(F.tbill * 100).toFixed(1)}% carry · farm · marginal · skip`);
+const fk = D.fork, ft = fk.farm_total;
+cell('fork picks', `${fk.now} now / ${fk.wait} wait / ${fk.unpriced} unpriced`,
+`farm tier ${fk.farm_now} now / ${fk.farm_wait} wait; live-branch net ${usd2(fk.live_net)} at the ${usd(fk.ticket)} ticket`);
+cell('Σ implied', usd(fk.board_total),
+`the same total the worth × odds cell re-runs row by row: ${usd(check.shipped)}`);
+cell('ghost rebuild', `${usd(fk.ghost.delta)} ours minus ghost`,
+`${fk.ghost.match}/${fk.ghost.rows} rows match the shipped base to 1e-6, max residual ${fk.ghost.max} · ${fk.ghost.stage}`);
+cell('farm tier', `${money(ft.gross)} − ${money(ft.gas)} − ${money(ft.carry)} = ${money(ft.net)}`,
+`${ft.n} farm rows, one week at the ticket; net is what the tier adds after gas and carry`);
+cell('standing', `${O.cmp.prior.brier.toFixed(6)} / ${O.cmp.prior.auc.toFixed(6)}`,
+`Brier / AUC against the base stage ${O.cmp.base.brier.toFixed(6)} / ${O.cmp.base.auc.toFixed(6)}; the fork does not move either`);
 })();
 function peekAt(r) {
 picked = r;
@@ -604,31 +706,28 @@ const d = el('div', 'prow');
 d.append(el('span', '', k), el('b', '', v));
 b.append(d);
 };
+if (!SHOT) {
 add('implied P25–P75', `${usd2(r[C.b25])}–${usd2(r[C.b75])}`);
 add('implied P10–P90', `${usd2(r[C.b10])}–${usd2(r[C.b90])}`);
 add('rank range P10–P90', `${rankRange(r)} of ${R.length}`);
 add('odds', `${Math.round(r[C.odds] * 100)}% (${r[C.odds].toFixed(6)})`);
 add('worth', usd2(r[C.worth]));
+}
 add('farm verdict', q.tier);
 add('farm net', money(q.net));
 add('net per hour', ph(q.perHour));
 add('hold · ticket', `${q.hold}d · ${usd(rp.t)}`);
-const gasC = cen(r[C.farm].gas);
-const keepC = Math.round(rp.t * F.tbill * q.hold / 365 * 100);
-const nowC = cen(q.gross) - gasC - cen(q.carry);
-const pickNow = nowC >= keepC;
-const hh = q.hold * 24;
-const fr = el('div', 'prow fork');
-fr.append(el('span', '', `fork · farm now vs wait ${q.hold}d`),
-el('b', pickNow ? 'on' : 'gone', `${money(nowC / 100)} now`),
-el('b', pickNow ? 'gone' : 'on', `${money(keepC / 100)} wait`));
-b.append(fr);
+const fb = el('div', 'fbox');
+renderFork(fb, r);
+b.append(fb);
 b.append(el('p', 'pnote',
-`Both sides exact at the ${usd(rp.t)} ticket over ${q.hold} days: farm now = gross ${cents(q.gross)} − gas ${cents(r[C.farm].gas)} − carry ${cents(q.carry)} = ${money(nowC / 100)} (${ph(nowC / 100 / hh)}); wait = the ticket in bills at ${(F.tbill * 100).toFixed(1)}% = ${money(keepC / 100)} (${ph(keepC / 100 / hh)}). ${pickNow ? 'Farming now' : 'Waiting'} wins by ${money(Math.abs(nowC - keepC) / 100)}, so the other branch is struck, not offered.`));
+`Both branches exact at the ${usd(F.ticket)} ticket from the row's shipped farm digits: now = gross − gas − carry, wait = net plus one week of gross minus carry. The kept branch is the only one left in the DOM.`));
+if (!SHOT) {
 b.append(el('p', 'pnote', `worth × odds = ${usd2(r[C.worth])} × ${r[C.odds].toFixed(6)} = ${usd2(r[C.imp])} · gap ${usd2(Math.abs(Math.round(r[C.worth] * r[C.odds]) - r[C.imp]))}. The band is measured spread, not a dollar interval.`));
 const go = el('button', 'xbtn', 'open the full row →');
 go.onclick = () => { location.hash = '#/r/' + r[C.rank]; };
 b.append(go);
+}
 }
 draw();
 peekAt(picked);
@@ -732,6 +831,14 @@ head.append(g);
 const vd = el('div', 'verdict');
 head.append(vd);
 viewD.append(head);
+const fkp = el('div', 'panel');
+fkp.append(el('h3', '', 'The fork: farm now or wait, both priced'));
+const fbox = el('div', 'fbox');
+renderFork(fbox, r);
+fkp.append(fbox);
+fkp.append(el('p', 'note',
+`One function prices both branches from the shipped digits (gross ${cents(r[C.farm].gross)}, gas ${cents(r[C.farm].gas)}, carry ${cents(r[C.farm].carry)}, hold ${r[C.farm].hold}d, net ${money(r[C.farm].net)}): farm now exits at the hold; waiting one more week earns a week of gross and pays a week of carry. k* is the wait's break-even in weeks; a wait that only pays past the hold is not a plan. Picking a branch removes the other card from the DOM, not just from view.`));
+viewD.append(fkp);
 const a1 = el('div', 'panel');
 a1.append(el('h3', '', 'The arithmetic'));
 const work = el('div', 'work');
@@ -1004,6 +1111,17 @@ window.scrollTo(0, 0);
 }
 window.addEventListener('hashchange', route);
 route();
+if (SHOT) {
+document.body.classList.add('shot');
+draw();
+const farmRow = R.find((r) => planFor(r).tier === 'farm');
+if (farmRow) peekAt(farmRow);
+// The end proof in one line, every figure from data.js, nothing typed.
+const fk = D.fork, ft = fk.farm_total, e = O.cmp;
+const ep = el('p', 'endproof',
+`End proof, re-run on this page: fork picks ${fk.farm_now} now / ${fk.farm_wait} wait / ${fk.unpriced} unpriced (${fk.now} now / ${fk.wait} wait over all rows) · live-branch net ${usd2(fk.live_net)} · ghost Δ ${usd(fk.ghost.delta)} (${fk.ghost.match}/${fk.ghost.rows} rows) · Σ implied ${usd(fk.board_total)} = ${usd(check.shipped)} · farm tier ${money(ft.gross)} − ${money(ft.gas)} − ${money(ft.carry)} = ${money(ft.net)} · Brier ${e.prior.brier.toFixed(6)} / AUC ${e.prior.auc.toFixed(6)}, unchanged by the fork (base ${e.base.brier.toFixed(6)} / ${e.base.auc.toFixed(6)})`);
+$('proof').after(ep);
+}
 $('foot-1').textContent =
 `Read ${D.counts.ledger} protocols from the ${D.as_of} snapshot, kept the ${D.counts.ranked} with no token, priced them in one line. Odds: logistic fit on ${O.n} rows, ${O.pos} with a token; cap curve: Huber fit on ${P.n} priced, dated rows.`;
 $('foot-2').textContent =

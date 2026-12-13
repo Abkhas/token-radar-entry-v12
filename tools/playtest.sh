@@ -17,7 +17,7 @@ for W in $WIDTHS; do
   "$CHROME" --headless=new --disable-gpu --hide-scrollbars --force-device-scale-factor=1 \
     --window-size="$W,1600" --virtual-time-budget=6000 --enable-logging=stderr --v=0 \
     --screenshot="$WORK/pt-$W.png" \
-    "file:///$WORK/index.html" 2>&1 | grep -E "PT |Uncaught|ERROR:CONSOLE" | sed 's/.*CONSOLE[^"]*"//; s/", source.*//' | head -40
+    "file:///$WORK/index.html" 2>&1 | grep -E "PT |Uncaught|ERROR:CONSOLE" | sed 's/.*CONSOLE[^"]*"//; s/", source.*//' | head -200
 done
 for R in '#/r/2' '#/q/lending'; do
   for W in 390 1440; do

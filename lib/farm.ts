@@ -215,6 +215,57 @@ export const planGas = (steps: FarmStep[]): number =>
 export const stepText = (st: FarmStep): string =>
   `${st.n}. ${st.text} Gas $${st.gas.toFixed(2)}, hands-on ${st.minutes} min.`;
 
+/**
+ * The fork: farm now, or hold the position k more weeks. Every input is a shipped digit of the
+ * plan (gross R, gas G, carry K, hold H days, net N) and the ticket; no probability is invented,
+ * because this model prices yield and carry, not a launch chance.
+ *
+ *   farm now:  net_now = R - G - K, which must equal N to the cent
+ *   wait k:    net_wait(k) = N + k * 7/H * (R - K)   (each week earns R*7/H gross, pays K*7/H carry)
+ *   crossover: k* = -N*H / (7*(R-K)) weeks; R = K prints flat, R < K prints that wait bleeds.
+ */
+export interface Fork {
+  state: 'priced' | 'flat' | 'bleeds' | 'unpriced';
+  now: number | null;
+  wait1: number | null;
+  delta1: number | null;
+  /** the gross a week earns minus the carry it pays, in dollars */
+  week: number | null;
+  /** weeks to break even on the wait, 2 dp; null when the wait never pays or nothing is priced */
+  cross: number | null;
+  /** the bleed per week when gross < carry, in dollars */
+  bleed: number | null;
+  hold: number | null;
+  per_hour: number | null;
+  pick: 'now' | 'wait' | null;
+}
+
+export function fork(f: Partial<FarmNumbers> | null, ticket = TICKET_USD): Fork {
+  const none: Fork = { state: 'unpriced', now: null, wait1: null, delta1: null, week: null, cross: null, bleed: null, hold: null, per_hour: null, pick: null };
+  if (!f || ticket <= 0) return none;
+  const R = f.gross, G = f.gas, K = f.carry, H = f.hold, N = f.net;
+  if (R === undefined || G === undefined || K === undefined || H === undefined || N === undefined) return none;
+  if (![R, G, K, H, N].every((x) => Number.isFinite(x)) || H <= 0) return none;
+  // Integer cents throughout: the now branch is the banner net by construction, the week is one rounding.
+  const nowC = centsOf(R) - centsOf(G) - centsOf(K);
+  const weekC = Math.round((centsOf(R) - centsOf(K)) * 7 / H);
+  const waitC = centsOf(N) + weekC;
+  const now = dollars(nowC);
+  const wait1 = dollars(waitC);
+  const week = dollars(weekC);
+  const perHour = Math.round(now / (100 / 60) * 100) / 100;
+  if (centsOf(R) === centsOf(K)) {
+    return { state: 'flat', now, wait1: now, delta1: 0, week: 0, cross: null, bleed: null, hold: H, per_hour: perHour, pick: 'now' };
+  }
+  if (R < K) {
+    return { state: 'bleeds', now, wait1, delta1: week, week, cross: null, bleed: Math.round(-week * 100) / 100, hold: H, per_hour: perHour, pick: 'now' };
+  }
+  const cross = Math.round(-N * H / (7 * (R - K)) * 100) / 100;
+  // k* <= 0: break-even is already behind the row, so the plan exits at the hold. k* > 0: waiting
+  // is the branch only when its crossover lands inside the hold; past it, the wait is not a plan.
+  return { state: 'priced', now, wait1, delta1: week, week, cross, bleed: null, hold: H, per_hour: perHour, pick: cross > 0 && cross <= H / 7 ? 'wait' : 'now' };
+}
+
 export function sensitivity(f: FarmNumbers): { drop: number; hold: number; net: number }[] {
   const out: { drop: number; hold: number; net: number }[] = [];
   for (const drop of [0.05, 0.1, 0.15]) {

@@ -1077,3 +1077,107 @@ grid-template-columns:repeat(3,minmax(0,1fr))}
 .proofgrid {
 grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+/* ?shot=cover: one 1440 frame with the whole loop in it. */
+.fbox {
+display:flex;
+flex-wrap:wrap;
+gap:8px;
+margin:6px 0 2px}
+.fcard {
+flex:1 1 46%;
+min-width:0;
+border:1px solid var(--line2);
+border-radius:8px;
+padding:7px 9px;
+background:#fffef9;
+font-size:11px;
+color:var(--dim)}
+.fcard .fhead {
+display:flex;
+justify-content:space-between;
+align-items:baseline;
+gap:8px}
+.fcard .fname {
+font-size:9.5px;
+letter-spacing:.07em;
+text-transform:uppercase;
+color:var(--dim2)}
+.fcard .fhead b {
+font-family:var(--mono);
+font-variant-numeric:var(--tnum);
+font-size:15px;
+color:var(--ink)}
+.fcard.wait .fhead b {
+color:var(--amber)}
+.fcard .fline {
+margin-top:3px;
+font-variant-numeric:var(--tnum)}
+.fcard .xbtn {
+margin-top:6px;
+width:100%}
+.fcard .xbtn.on {
+border-color:var(--green);
+color:var(--green)}
+.peek .fbox .fcard {
+flex:1 1 100%}
+.endproof {
+display:none;
+margin:8px 0 0;
+font-size:11.5px;
+color:var(--dim);
+font-variant-numeric:var(--tnum)}
+body.shot .top .meta,body.shot .coverlead,body.shot #loop,body.shot #cover-grid,body.shot .boundary,
+body.shot #strip-giants,body.shot #strip-farm,body.shot .acc,body.shot .evidence,body.shot .foot,
+body.shot .bar .tools,body.shot #rbar,body.shot #fstate,body.shot .proofgrid,body.shot .proof h2 {display:none}
+body.shot .view {
+padding:6px 14px 6px}
+body.shot .top {
+padding:6px 14px 2px;
+align-items:center}
+body.shot .brandtext h1 {
+font-size:17px}
+body.shot #hook {
+font-size:11px;
+margin:1px 0 0;
+max-width:none}
+body.shot .cover {
+border:0;
+padding:0;
+background:none;
+display:block}
+body.shot .strip {
+margin:3px 0;
+padding:4px 10px;
+row-gap:4px;
+font-size:11px;
+border-radius:7px}
+body.shot .cover .strip {
+margin:3px 0}
+body.shot .strip > span b {
+font-size:13px}
+body.shot .boardwrap {
+margin-top:6px}
+body.shot .bar {
+padding:5px 11px}
+body.shot .bar h2 {
+font-size:13px}
+body.shot table.board th {
+padding:4px 8px}
+body.shot table.board td {
+padding:4px 8px}
+body.shot table.board tr.row {
+height:46px}
+body.shot .peek {
+padding:8px 10px}
+body.shot .peek .prow {
+padding:2px 0}
+body.shot .peek .pnote {
+margin-top:4px}
+body.shot .proof {
+padding:6px 12px;
+margin-top:6px}
+body.shot .endproof {
+display:block}
+body.shot .brow {
+grid-template-columns:minmax(0,1fr) 380px}

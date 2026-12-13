@@ -21,7 +21,7 @@ import {
   catShifts, compare, design, fitAll, hasToken, overlap, pickLambda, score, BASE_TERMS,
 } from './lib/odds.ts';
 import type { Snap } from './lib/spec.ts';
-import { CHAIN_GAS, DROP_SHARE, GAS_TX, MAX_POSITIONS, MIN, RESERVE_USD, STEP_TPL, TBILL, TICKET_USD, TX, carryFor, gasFor, planGas, stepCents } from './lib/farm.ts';
+import { CHAIN_GAS, DROP_SHARE, GAS_TX, MAX_POSITIONS, MIN, RESERVE_USD, STEP_TPL, TBILL, TICKET_USD, TX, carryFor, fork, gasFor, planGas, stepCents } from './lib/farm.ts';
 import { heldOut, HELD_RUNS } from './lib/validate.ts';
 import { buildDossier } from './vendor/makefun-board.ts';
 
@@ -103,6 +103,32 @@ for (const r of rows) {
   }
 }
 
+// The fork: now against a one-week wait, both from the row's shipped farm digits. net_now must equal
+// the banner net to the cent on every row; the page's fork() runs the same expression on the same
+// integers, and the end proof sums the branch the fork picks. A single mismatch fails the build.
+const forkOf = (f: Parameters<typeof fork>[0]) => fork(f, TICKET_USD);
+const forks = rows.map((r) => forkOf(r.farm));
+const unpriced = forks.filter((x) => x.state === 'unpriced').length;
+const farmPickWait = rows.filter((r, i) => r.farm.tier === 'farm' && forks[i].pick === 'wait').length;
+const farmPickNow = rows.filter((r, i) => r.farm.tier === 'farm' && forks[i].pick === 'now').length;
+const waitPicks = forks.filter((x) => x.pick === 'wait').length;
+const nowPicks = forks.filter((x) => x.pick === 'now').length;
+const liveNetC = forks.reduce((a, x) => a + (x.pick === 'wait' ? Math.round(x.wait1! * 100) : Math.round(x.now! * 100)), 0);
+for (const [i, r] of rows.entries()) {
+  const x = forks[i];
+  if (x.state === 'unpriced') continue;
+  if (Math.round(x.now! * 100) !== Math.round(r.farm.net * 100)) {
+    process.stderr.write(`token radar: fork ${r.slug}: now ${x.now} vs net ${r.farm.net}\n`);
+    process.exit(1);
+  }
+  const weekC = Math.round((Math.round(r.farm.gross * 100) - Math.round(r.farm.carry * 100)) * 7 / r.farm.hold);
+  if (Math.round(x.wait1! * 100) !== Math.round(r.farm.net * 100) + weekC) {
+    process.stderr.write(`token radar: fork ${r.slug}: wait ${x.wait1} is not net plus one week\n`);
+    process.exit(1);
+  }
+}
+const forkSum = { unpriced, now: nowPicks, wait: waitPicks, farm_now: farmPickNow, farm_wait: farmPickWait, live_net: liveNetC / 100 };
+
 const output = rows.map((r) => ({
   rank: r.rank,
   slug: r.slug,
@@ -123,6 +149,7 @@ const output = rows.map((r) => ({
   rank_p90: bands.get(r.slug)![1],
   age_days: r.age_days,
   farm: r.farm,
+  fork: forkOf(r.farm),
   farm_steps: r.steps.map((st) => `${st.n}. ${st.text} Gas $${st.gas.toFixed(2)}, hands-on ${st.minutes} min.`),
 }));
 
@@ -192,6 +219,58 @@ const rowData = rows.map((r) => {
   ];
 });
 
+const boardTotal = rows.reduce((a, r) => a + r.implied_value_usd, 0);
+const offOf = new Map(fit.offsets.map((o) => [o.category, o.offset]));
+const sigmoid = (z: number): number => 1 / (1 + Math.exp(-z));
+// The rival ghost: the base stage (six population terms, no category block) rebuilt from the
+// shipped digits. Features as design() builds them: ln(TVL+1), ln(age or 365 + 1), the undated
+// flag, growth/100, ln(distinct chains + 1), the watch flag. The chain count is the only feature
+// data.js cannot carry exactly (it ships the first three chains), so the rebuild is labelled and
+// its match count is measured here, not typed.
+const watchSet = new Set(s.watchlist);
+let ghostMatch = 0;
+let ghostMax = 0;
+let ghostDeltaC = 0;
+rows.forEach((r, i) => {
+  const p = d.rows.find((q) => q.slug === r.slug)!;
+  const rd = rowData[i];
+  // The page only ever sees the first three chains, so the rebuild reads the same slice: the
+  // match count below is what the page can reproduce, not a better number from the full list.
+  const chains = new Set(p.chains.slice(0, 3)).size;
+  const feat = [
+    Math.log(rd[4] as number + 1),
+    Math.log((rd[6] === null ? 365 : (rd[6] as number)) + 1),
+    rd[6] === null ? 1 : 0,
+    ((rd[5] as number) ?? 0) / 100,
+    Math.log(chains + 1),
+    watchSet.has(r.slug) ? 1 : 0,
+  ];
+  const z = full.base.coef[0] + feat.reduce((a, x, k) => a + x * full.base.coef[k + 1], 0);
+  const g = sigmoid(z);
+  const diff = Math.abs(g - (rd[16] as number));
+  ghostMax = Math.max(ghostMax, diff);
+  if (diff < 1e-6) ghostMatch++;
+  const worthR = Math.round(Math.exp(fit.a + fit.b * (rd[14] as number) + (offOf.get(r.category) || 0)));
+  ghostDeltaC += r.implied_value_usd - Math.round(worthR * Number(g.toFixed(6)));
+});
+// ghostDeltaC sums whole dollars (implied values are integers), so it ships as dollars.
+const ghostSum = { match: ghostMatch, rows: rows.length, max: Number(ghostMax.toFixed(5)), delta: ghostDeltaC, stage: 'rebuilt, open stage' };
+
+// The farm tier's totals: the end proof restates gross - gas - carry = net over the farm rows.
+const farmRows = rows.filter((r) => r.farm.tier === 'farm');
+const sumOf = (xs: number[]): number => xs.reduce((a, b) => a + Math.round(b * 100), 0) / 100;
+const farmTotal = {
+  n: farmRows.length,
+  gross: sumOf(farmRows.map((r) => r.farm.gross)),
+  gas: sumOf(farmRows.map((r) => r.farm.gas)),
+  carry: sumOf(farmRows.map((r) => r.farm.carry)),
+  net: sumOf(farmRows.map((r) => r.farm.net)),
+};
+if (Math.round(farmTotal.gross * 100) - Math.round(farmTotal.gas * 100) - Math.round(farmTotal.carry * 100) !== Math.round(farmTotal.net * 100)) {
+  process.stderr.write(`token radar: farm tier totals do not reconcile: ${JSON.stringify(farmTotal)}\n`);
+  process.exit(1);
+}
+
 const dashBytes = (): number => {
   const dir = join(here, 'dashboard');
   let total = 0;
@@ -255,6 +334,7 @@ const data = {
     carry30: carryFor(30), carry45: carryFor(45), carry60: carryFor(60),
   },
   tpl: STEP_TPL,
+  fork: { ticket: TICKET_USD, ...forkSum, ghost: ghostSum, board_total: boardTotal, farm_total: farmTotal },
   peers: peerRows,
   text_bytes: dashBytes(),
   rows: rowData,
@@ -262,8 +342,6 @@ const data = {
 
 // The zero-gap assertion: run the page's own expression on exactly the doubles data.js carries.
 // A single row that disagrees fails the build, so board, page and dossier cannot drift apart.
-const offOf = new Map(fit.offsets.map((o) => [o.category, o.offset]));
-const sigmoid = (z: number): number => 1 / (1 + Math.exp(-z));
 let gapRows = 0;
 let pageTotal = 0;
 rows.forEach((r, i) => {
@@ -277,7 +355,6 @@ rows.forEach((r, i) => {
   if (worth !== r.value_usd || odds !== r.odds || implied !== r.implied_value_usd) gapRows++;
   pageTotal += implied;
 });
-const boardTotal = rows.reduce((a, r) => a + r.implied_value_usd, 0);
 if (gapRows !== 0 || pageTotal !== boardTotal) {
   process.stderr.write(`token radar: page re-run disagrees on ${gapRows} row(s), total ${pageTotal} vs ${boardTotal}\n`);
   process.exit(1);
@@ -332,9 +409,15 @@ writeFileSync(
 );
 
 // The dossier reads dashboard/ and screenshots/ only, so its size is known before data.js is final.
-const dossier = buildDossier(out, { text_max_bytes: TEXT_MAX_BYTES, screenshots: SCREENSHOT_CAPS, dashboard: { max_files: 400, max_bytes: 4_194_304 } });
+const dossierBytes = buildDossier(out, { text_max_bytes: TEXT_MAX_BYTES, screenshots: SCREENSHOT_CAPS, dashboard: { max_files: 400, max_bytes: 4_194_304 } });
+const dossier = Buffer.from(dossierBytes).toString('utf8');
 writeFileSync(join(out, 'dossier.json'), dossier);
-
+// The brief wants the text size and the cut line printed after the build, not only inside the dossier.
+const dossierText: string = JSON.parse(dossier).text;
+const textBytes = Buffer.byteLength(dossierText, 'utf8');
+const cutLines = dossierText.split(String.fromCharCode(10)).filter((l) => l.startsWith('[Cut at'));
+process.stdout.write(`token radar: dossier text ${textBytes} B of ${TEXT_MAX_BYTES}${cutLines.length ? '' : ', no file cut'}${textBytes > TEXT_MAX_BYTES ? ' (over)' : ''}` + String.fromCharCode(10));
+for (const l of cutLines) process.stdout.write(`token radar: ${l}` + String.fromCharCode(10));
 const sizeOf = (p: string): number => statSync(p).size;
 const mm = (n: number): string => `${(n / 1e6).toFixed(2)}M`;
 process.stdout.write(
