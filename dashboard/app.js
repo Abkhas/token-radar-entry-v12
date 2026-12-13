@@ -18,7 +18,7 @@ const SHOT = new URLSearchParams(location.search).get('shot') === 'cover';
 const F = D.farm;
 const P = D.value;
 const O = D.odds;
-const BADGE = ['WATCH', 'OFF-LIST', 'EARLY'];
+const ae = ['WATCH', 'OFF-LIST', 'EARLY'];
 const OFF = new Map(P.offsets.map(([c, o]) => [c, o]));
 const E = O.cmp;
 const age = E.terms.find((t) => t.term === 'ln_age');
@@ -31,12 +31,12 @@ if (n >= 1e6) return '$' + (n / 1e6).toFixed(1) + 'M';
 if (n >= 1e3) return '$' + (n / 1e3).toFixed(0) + 'K';
 return '$' + n.toFixed(0);
 };
-const usd2 = (n) => '$' + nf(Math.round(n), 0);
-const cents = (n) => (n < 0 ? '−' : '') + '$' + Math.abs(n).toFixed(2);
+const u = (n) => '$' + nf(Math.round(n), 0);
+const G = (n) => (n < 0 ? '−' : '') + '$' + Math.abs(n).toFixed(2);
 const money = (n) => (n > 0 ? '+' : n < 0 ? '−' : '') + '$' + Math.abs(n).toFixed(2);
 const ph = (n) => (n < 0 ? '−' : '+') + '$' + Math.abs(n).toFixed(2) + '/h';
 const cen = (x) => Math.round(x * 100);
-const pct = (n, d = 1) => (n * 100).toFixed(d) + '%';
+const aq = (n, d = 1) => (n * 100).toFixed(d) + '%';
 const p4 = (n) => (n <= 0 ? '−' : '+') + Math.abs(n).toFixed(4);
 const sgn = (n, d = 2) => (n < 0 ? '−' : '') + Math.abs(n).toFixed(d);
 const p3 = (n) => (Math.abs(n) < 0.0005 ? '0.000' : (n > 0 ? '+' : '−') + Math.abs(n).toFixed(3));
@@ -63,23 +63,23 @@ return sig(O.base_intercept + feat.reduce((a, x, k) => a + x * O.base_coef[k], 0
 const ghostImp = (r) => Math.round(worth(r[C.ln], r[C.cat]) * Number(ghostOf(r).toFixed(6)));
 const zOf = (r) => r[C.contrib].reduce((a, b) => a + b, O.intercept);
 const oddsOf = (r) => sig(zOf(r));
-const baseOdds = (r) => r[C.base];
-const check = { worth: 0, odds: 0, implied: 0, item: 0, sum: 0, shipped: 0 };
+const ad = (r) => r[C.base];
+const J = { worth: 0, odds: 0, implied: 0, item: 0, sum: 0, shipped: 0 };
 for (const r of R) {
 const w = Math.round(worth(r[C.ln], r[C.cat]));
 const o = Number(oddsOf(r).toFixed(6));
 const imp = Math.round(w * o);
-w !== r[C.worth] && check.worth++;
-o !== r[C.odds] && check.odds++;
-imp !== r[C.imp] && check.implied++;
-Number(zOf(r).toFixed(4)) !== r[C.z] && check.item++;
-check.sum += imp;
-check.shipped += r[C.imp];
+w !== r[C.worth] && J.worth++;
+o !== r[C.odds] && J.odds++;
+imp !== r[C.imp] && J.implied++;
+Number(zOf(r).toFixed(4)) !== r[C.z] && J.item++;
+J.sum += imp;
+J.shipped += r[C.imp];
 }
-const gapRows = check.worth + check.odds + check.implied;
+const af = J.worth + J.odds + J.implied;
 const S = D.value.band;
 const mult = (x) => '×' + x.toFixed(2);
-const rankRange = (r) => `${r[C.p10]}–${r[C.p90]}`;
+const ar = (r) => `${r[C.p10]}–${r[C.p90]}`;
 const giants = [...D.liveList].sort((a, b) => b[3] - a[3]).slice(0, 3);
 $('m-asof').textContent = D.as_of;
 $('m-src').textContent = D.source;
@@ -95,8 +95,8 @@ add('worth', 'worth = exp(a + b · ln TVL + category offset)', `a ${P.a}   b ${P
 add('', `fitted on ${P.n} priced, dated rows`, `walk miss ×${P.walk_miss}`);
 add('odds', 'odds = σ(intercept + Σ contribution)', `intercept ${O.intercept.toFixed(4)}`);
 add('', `fitted on ${O.n} rows, ${O.pos} with a token`, `λ ${O.lambda}`);
-add('cover', 'implied value = worth × odds', `${usd(check.sum)} board total`);
-add('check', `${R.length} rows re-run from these digits`, gapRows === 0 ? 'gap $0' : `${gapRows} rows differ`);
+add('cover', 'implied value = worth × odds', `${usd(J.sum)} board total`);
+add('check', `${R.length} rows re-run from these digits`, af === 0 ? 'gap $0' : `${af} rows differ`);
 const bb = Object.fromEntries(P.blocks.map((x) => [x[0], x]));
 $('boundary-why').textContent =
 `adding 7-day growth raises the walk-forward miss to ×${bb['7-day growth'][3].toFixed(2)} and the clock ` +
@@ -202,7 +202,7 @@ ln_tvl: 'ln TVL', ln_age: 'ln age', growth: '7-day growth', ln_chains: 'chain co
 watch: 'watchlist', undated: 'undated', cat_prior: 'category prior', placebo: 'placebo',
 cat_block: 'category block',
 };
-const labelOf = (t) => LABEL[t] ?? pretty(t);
+const ag = (t) => LABEL[t] ?? pretty(t);
 (function evidence() {
 const e = O.cmp;
 $('oddsn').textContent = String(O.pos);
@@ -239,7 +239,7 @@ const st = $('tbl-shift').tBodies[0];
 for (const s of O.shifts.filter((x) => x.n >= 8).slice(0, 8)) {
 const tr = el('tr');
 tr.append(el('td', '', s.category), el('td', 'n', String(s.n)),
-el('td', 'n', `${pct(s.base)} → ${pct(s.prior)}`), el('td', 'n', sgn(s.shift, 3)));
+el('td', 'n', `${aq(s.base)} → ${aq(s.prior)}`), el('td', 'n', sgn(s.shift, 3)));
 st.append(tr);
 }
 const cex = O.shifts[0];
@@ -251,10 +251,10 @@ function heldBlock() {
 const H = D.held;
 const B = H.band, F = H.folds;
 const box = el('div', 'heldbox');
-const head = el('div', 'hhead');
-head.append(el('b', '', 'held out'), el('i', '', `${H.test} test rows of ${H.train + H.test} · ${H.runs} splits`));
-box.append(head, el('p', '',
-`odds band P10–P90 (held out) ${B.lo.toFixed(2)}–${B.hi.toFixed(2)}: ${B.n} rows, real ${pct(B.real)} vs predicted ${pct(B.pred)}; the band holds ${B.pos_pct}% of tokens on ${B.exp_pct}% of predicted mass.`));
+const aa = el('div', 'hhead');
+aa.append(el('b', '', 'held out'), el('i', '', `${H.test} test rows of ${H.train + H.test} · ${H.runs} splits`));
+box.append(aa, el('p', '',
+`odds band P10–P90 (held out) ${B.lo.toFixed(2)}–${B.hi.toFixed(2)}: ${B.n} rows, real ${aq(B.real)} vs predicted ${aq(B.pred)}; the band holds ${B.pos_pct}% of tokens on ${B.exp_pct}% of predicted mass.`));
 const S = P.band;
 const H2 = H.calib;
 box.append(el('p', 'fnote',
@@ -268,7 +268,7 @@ cal.append(calh);
 const cb = el('tbody');
 for (const c of H.cal) {
 const tr = el('tr');
-tr.append(el('td', '', pct(c.pred)), el('td', '', pct(c.real)), el('td', 'n', String(c.n)));
+tr.append(el('td', '', aq(c.pred)), el('td', '', aq(c.real)), el('td', 'n', String(c.n)));
 cb.append(tr);
 }
 cal.append(cb);
@@ -286,7 +286,7 @@ loo.append(looh);
 const lb = el('tbody');
 for (const t of H.loo) {
 const tr = el('tr');
-tr.append(el('td', '', labelOf(t.term)), el('td', 'n', sgn(t.d_brier, 4)),
+tr.append(el('td', '', ag(t.term)), el('td', 'n', sgn(t.d_brier, 4)),
 el('td', 'n', sgn(t.d_auc, 4)),       el('td', 'n', `${t.wins}/${H.runs}`),
 el('td', 'v ' + (t.verdict === 'kept' ? 'v-kept' : 'v-out'), t.verdict === 'kept' ? 'ships' : 'dropped'));
 lb.append(tr);
@@ -351,18 +351,18 @@ return { state, now, wait1, week, delta1, cross, bleed, hold: f.hold, perHour, p
 };
 // The bracket: both branches printed as the paid formula, in the row's own cents.
 // now = [gross − gas] − carry; wait = net + [7/hold × (gross − carry)].
-const fxNow = (f, x) => `now = [${cents(f.gross)} − ${cents(f.gas)}] − ${cents(f.carry)} = ${money(x.now)}`;
-const fxWait = (f, x) => `wait = ${money(f.net)} + [7/${f.hold} × (${cents(f.gross)} − ${cents(f.carry)})] = ${money(f.net)} + [${money(x.week)}] = ${money(x.wait1)}`;
+const fxNow = (f, x) => `now = [${G(f.gross)} − ${G(f.gas)}] − ${G(f.carry)} = ${money(x.now)}`;
+const fxWait = (f, x) => `wait = ${money(f.net)} + [7/${f.hold} × (${G(f.gross)} − ${G(f.carry)})] = ${money(f.net)} + [${money(x.week)}] = ${money(x.wait1)}`;
 // The branch the fork keeps is the only one left in the DOM after a pick, per row.
 const PICK = new Map();
 function forkCard(r, side, x, box) {
 const f = r[C.farm];
 const card = el('div', 'fcard ' + side);
 card.dataset.fork = side;
-const head = el('div', 'fhead');
-head.append(el('span', 'fname', side === 'now' ? 'farm now' : 'wait 1 week'),
+const aa = el('div', 'fhead');
+aa.append(el('span', 'fname', side === 'now' ? 'farm now' : 'wait 1 week'),
 el('b', cls(side === 'now' ? x.now : x.wait1), money(side === 'now' ? x.now : x.wait1)));
-card.append(head);
+card.append(aa);
 const fx = el('div', 'fx', side === 'now' ? fxNow(f, x) : fxWait(f, x));
 fx.dataset.fx = side;
 card.append(fx);
@@ -370,7 +370,7 @@ card.append(el('div', 'fline', side === 'now'
 ? `${ph(x.perHour)} · exits at hold ${x.hold}d`
 : `${money(x.delta1)} vs now · ${ph(x.wait1 / HOURS)}`));
 if (side === 'wait') card.append(el('div', 'fline',
-x.state === 'bleeds' ? `wait bleeds ${cents(x.bleed)} a week: carry outruns gross`
+x.state === 'bleeds' ? `wait bleeds ${G(x.bleed)} a week: carry outruns gross`
 : x.state === 'flat' ? 'flat: gross equals carry, waiting adds nothing'
 : `k* ${sgn(x.cross)} weeks · ${x.cross <= 0 ? 'break-even behind: now already pays, so take it'
 : x.pick === 'wait' ? `pays for ${sgn(x.cross)} weeks, inside the ${x.hold}d hold`
@@ -395,7 +395,7 @@ box.append(back);
 }
 }
 let picked = R[0];
-const expanded = new Set();
+const ak = new Set();
 const tbody = $('rows');
 $('nores').hidden = true;
 const SORT = {
@@ -437,7 +437,7 @@ draw();
 $('chips').append(b);
 };
 chipFor('all', -1);
-BADGE.forEach((b, i) => chipFor(b.toLowerCase(), i));
+ae.forEach((b, i) => chipFor(b.toLowerCase(), i));
 $('q').oninput = (ev) => { filter.q = ev.target.value.trim().toLowerCase(); draw(); };
 function marked() {
 const keep = R.filter((r) =>
@@ -452,8 +452,8 @@ return (x < y ? -1 : x > y ? 1 : 0) * sort.dir || a[C.rank] - b[C.rank];
 });
 return keep;
 }
-const EXPORT_COLS = ['rank', 'slug', 'name', 'category', 'chain', 'tvl_usd', 'change_7d', 'age_days', 'badge', 'worth_usd', 'odds', 'implied_value_usd', 'implied_p25_usd', 'implied_p75_usd', 'implied_p10_usd', 'implied_p90_usd', 'rank_p10', 'rank_p90', 'farm_chain', 'farm_tier', 'farm_gross', 'farm_gas', 'farm_carry', 'farm_net'];
-const exportRow = (r) => [r[C.rank], r[C.slug], r[C.name], r[C.cat], r[C.chain], r[C.tvl], r[C.chg], r[C.age], BADGE[r[C.badge]], r[C.worth], r[C.odds], r[C.imp], r[C.b25], r[C.b75], r[C.b10], r[C.b90], r[C.p10], r[C.p90], r[C.farm].chain, r[C.farm].tier, r[C.farm].gross, r[C.farm].gas, r[C.farm].carry, r[C.farm].net];
+const ah = ['rank', 'slug', 'name', 'category', 'chain', 'tvl_usd', 'change_7d', 'age_days', 'badge', 'worth_usd', 'odds', 'implied_value_usd', 'implied_p25_usd', 'implied_p75_usd', 'implied_p10_usd', 'implied_p90_usd', 'rank_p10', 'rank_p90', 'farm_chain', 'farm_tier', 'farm_gross', 'farm_gas', 'farm_carry', 'farm_net'];
+const au = (r) => [r[C.rank], r[C.slug], r[C.name], r[C.cat], r[C.chain], r[C.tvl], r[C.chg], r[C.age], ae[r[C.badge]], r[C.worth], r[C.odds], r[C.imp], r[C.b25], r[C.b75], r[C.b10], r[C.b90], r[C.p10], r[C.p90], r[C.farm].chain, r[C.farm].tier, r[C.farm].gross, r[C.farm].gas, r[C.farm].carry, r[C.farm].net];
 const csvCell = (v) => {
 const s = v === null || v === undefined ? '' : String(v);
 return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
@@ -468,20 +468,20 @@ setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 $('x-csv').onclick = () => {
 const rows = marked();
 download('token-radar-board.csv',
-[EXPORT_COLS.join(','), ...rows.map((r) => exportRow(r).map(csvCell).join(','))].join('\n') + '\n', 'text/csv');
+[ah.join(','), ...rows.map((r) => au(r).map(csvCell).join(','))].join('\n') + '\n', 'text/csv');
 };
 $('x-json').onclick = () => {
 const rows = marked();
 download('token-radar-board.json', JSON.stringify({
 as_of: D.as_of, filter, sort: { key: sort.key, dir: sort.dir > 0 ? 'asc' : 'desc' },
-rows: rows.map((r) => Object.fromEntries(EXPORT_COLS.map((k, i) => [k, exportRow(r)[i]]))),
+rows: rows.map((r) => Object.fromEntries(ah.map((k, i) => [k, au(r)[i]]))),
 }, null, 2) + '\n', 'application/json');
 };
-function stateLine(shown) {
+function stateLine(al) {
 const p = $('fstate');
 p.textContent = '';
-p.append(el('b', '', String(shown)), ` rows match of ${R.length} · `,
-el('b', '', filter.badge < 0 ? 'all badges' : BADGE[filter.badge].toLowerCase()));
+p.append(el('b', '', String(al)), ` rows match of ${R.length} · `,
+el('b', '', filter.badge < 0 ? 'all badges' : ae[filter.badge].toLowerCase()));
 filter.q && p.append(' · text “', el('b', '', filter.q), '”');
 p.append(' · sorted by ', el('b', '', `${SORT_LABEL[sort.key]} ${sort.dir > 0 ? '▲' : '▼'}`));
 if (filter.q || filter.badge >= 0 || sort.key !== 'rank') {
@@ -507,16 +507,16 @@ const d = el('div', 'xf');
 d.append(el('i', '', k), el('span', '', v));
 box.append(d);
 };
-fact('worth × odds', `${usd2(r[C.worth])} × ${r[C.odds].toFixed(6)} = ${usd2(r[C.imp])}`);
+fact('worth × odds', `${u(r[C.worth])} × ${r[C.odds].toFixed(6)} = ${u(r[C.imp])}`);
 fact('rank range P10–P90', `${r[C.p10]}–${r[C.p90]} of ${R.length} · sensitivity, not a dollar interval`);
-fact('value band P25–P75 · P10–P90', `${usd2(r[C.b25])}–${usd2(r[C.b75])} · ${usd2(r[C.b10])}–${usd2(r[C.b90])}`);
+fact('value band P25–P75 · P10–P90', `${u(r[C.b25])}–${u(r[C.b75])} · ${u(r[C.b10])}–${u(r[C.b90])}`);
 const q = planFor(r);
-fact('farm', `${f.chain} · ${q.tier} · gross ${usd2(q.gross)} − gas ${usd2(f.gas)} − carry ${usd2(q.carry)} = ${money(q.net)} · ${q.hold}d hold · ${ph(q.perHour)}`);
+fact('farm', `${f.chain} · ${q.tier} · gross ${u(q.gross)} − gas ${u(f.gas)} − carry ${u(q.carry)} = ${money(q.net)} · ${q.hold}d hold · ${ph(q.perHour)}`);
 fact('chains', (r[C.chains] || []).map((x) => x[0]).join(', ') || r[C.chain]);
 fact('market cap', r[C.mcap] === null ? 'no token field' : usd(r[C.mcap]));
-const open = el('button', 'xbtn', 'open the detail →');
-open.onclick = (ev) => { ev.stopPropagation(); location.hash = '#/r/' + r[C.rank]; };
-box.append(open);
+const am = el('button', 'xbtn', 'open the detail →');
+am.onclick = (ev) => { ev.stopPropagation(); location.hash = '#/r/' + r[C.rank]; };
+box.append(am);
 td.append(box);
 tr.append(td);
 return tr;
@@ -569,8 +569,8 @@ const holds = plans.map((q) => q.hold);
 const sMin = holds.length ? settle(Math.min(...holds)) : '—', sMax = holds.length ? settle(Math.max(...holds)) : '—';
 $('rp-sum').textContent = '';
 $('rp-sum').append('board net ', el('b', cls(tot), money(tot)), ' · ', ph(tot / HOURS),
-' · Δ', el('b', cls(dTot), money(dTot)), ' · ', nf(secs), 's hold · carry ', cents(carryT),
-' · gas ', cents(gasT), ' · ', moved, '/', rows.length, ' repriced',
+' · Δ', el('b', cls(dTot), money(dTot)), ' · ', nf(secs), 's hold · carry ', G(carryT),
+' · gas ', G(gasT), ' · ', moved, '/', rows.length, ' repriced',
 ' · settles ', el('b', '', sMin === sMax ? sMin : `${sMin} → ${sMax}`));
 tabBtns[0].classList.toggle('on', !liveOn);
 tabBtns[1].classList.toggle('on', liveOn);
@@ -590,20 +590,20 @@ const frag = document.createDocumentFragment();
 for (const r of rows) {
 const p = oddsOf(r);
 const f = r[C.farm];
-const open = expanded.has(r[C.slug]);
+const am = ak.has(r[C.slug]);
 const tr = el('tr', 'row');
 tr.tabIndex = 0;
 const t = el('td', 'pname');
-const xb = el('button', 'xr', open ? '▾' : '▸');
-xb.title = open ? 'collapse' : 'expand in place';
-xb.setAttribute('aria-expanded', open ? 'true' : 'false');
+const xb = el('button', 'xr', am ? '▾' : '▸');
+xb.title = am ? 'collapse' : 'expand in place';
+xb.setAttribute('aria-expanded', am ? 'true' : 'false');
 xb.onclick = (ev) => {
 ev.stopPropagation();
-if (open) expanded.delete(r[C.slug]); else expanded.add(r[C.slug]);
+if (am) ak.delete(r[C.slug]); else ak.add(r[C.slug]);
 draw();
 };
-t.append(xb, el('span', '', r[C.name]), el('span', 'badge ' + BADGE[r[C.badge]],
-r[C.badge] === 1 ? 'OFF' : BADGE[r[C.badge]]));
+t.append(xb, el('span', '', r[C.name]), el('span', 'badge ' + ae[r[C.badge]],
+r[C.badge] === 1 ? 'OFF' : ae[r[C.badge]]));
 t.append(el('div', 'blurb', `${r[C.cat]} · ${r[C.chain]}`));
 t.title = `${r[C.name]} · ${r[C.cat]} · ${r[C.chain]}`;
 const od = el('td', 'n');
@@ -618,13 +618,13 @@ const a0 = Math.min(1, Math.max(0, p * lo));
 const a1 = Math.min(1, Math.max(0, p * hi));
 rf.style.left = Math.round(a0 * 100) + '%';
 rf.style.width = Math.max(3, Math.round((a1 - a0) * 100)) + '%';
-rng.title = `implied P25–P75 ${usd2(r[C.b25])}–${usd2(r[C.b75])} · odds ${(p * lo).toFixed(3)}–${(p * hi).toFixed(3)}`;
+rng.title = `implied P25–P75 ${u(r[C.b25])}–${u(r[C.b75])} · odds ${(p * lo).toFixed(3)}–${(p * hi).toFixed(3)}`;
 rng.append(rf);
 od.append(el('div', 'odv', `${Math.round(p * 100)}%`), bar);
-od.append(el('div', 'rr dim', `${rankRange(r)} of ${R.length}`), rng);
+od.append(el('div', 'rr dim', `${ar(r)} of ${R.length}`), rng);
 const q = planFor(r);
 const farm = el('td', 'n fcell');
-farm.title = `${q.tier}: ${usd2(q.gross)} − ${usd2(f.gas)} gas − ${usd2(q.carry)} carry = ${money(q.net)} · ${q.hold}d · settles ${settle(q.hold)}`;
+farm.title = `${q.tier}: ${u(q.gross)} − ${u(f.gas)} gas − ${u(q.carry)} carry = ${money(q.net)} · ${q.hold}d · settles ${settle(q.hold)}`;
 const ft = el('div', 'ft');
 ft.append(el('span', 'tier ' + q.tier, q.tier), el('b', cls(q.net), money(q.net)));
 const dNet = q.net - A0.get(r[C.slug]).net;
@@ -639,13 +639,13 @@ el('td', 'n ' + (r[C.chg] === null ? 'dim' : r[C.chg] >= 0 ? 'up' : 'down'), r[C
 el('td', 'n', r[C.age] === null ? '—' : nf(r[C.age])),
 el('td', 'n', usd(r[C.worth])),
 od,
-el('td', 'n', usd2(r[C.imp])),
+el('td', 'n', u(r[C.imp])),
 farm,
 );
 tr.onclick = () => { peekAt(r); };
 tr.onkeydown = (ev) => { if (ev.key === 'Enter') peekAt(r); };
 frag.append(tr);
-if (open) frag.append(subRow(r));
+if (am) frag.append(subRow(r));
 }
 tbody.append(frag);
 if (rows.length && !rows.includes(picked)) { picked = rows[0]; peekDraw(); }
@@ -662,37 +662,37 @@ th.querySelector('.caret').textContent = on ? (sort.dir > 0 ? '▲' : '▼') : '
 stripFarm();
 (function proof() {
 const g = $('proof');
-const cell = (k, v, s) => {
+const T = (k, v, s) => {
 const d = el('div', 'pc');
 d.append(el('div', 'k', k), el('b', '', v), el('span', '', s));
 g.append(d);
 };
 const bb = Object.fromEntries(P.blocks.map((x) => [x[0], x]));
-cell('worth × odds', `gap ${usd2(Math.abs(check.sum - check.shipped))}`,
-`${R.length} rows re-run: ${check.worth} worth, ${check.odds} odds, ${check.implied} implied differ from the shipped digits; board total ${usd(check.shipped)}`);
-cell('z to 4 dp', check.item === 0 ? 'no row disagrees' : `${check.item} rows disagree`,
+T('worth × odds', `gap ${u(Math.abs(J.sum - J.shipped))}`,
+`${R.length} rows re-run: ${J.worth} worth, ${J.odds} odds, ${J.implied} implied differ from the shipped digits; board total ${usd(J.shipped)}`);
+T('z to 4 dp', J.item === 0 ? 'no row disagrees' : `${J.item} rows disagree`,
 'intercept + eleven contributions, rounded once');
-cell('ledger', `${D.counts.ledger} = ${D.counts.live} + ${D.counts.ranked} + ${D.counts.aside}`,
+T('ledger', `${D.counts.ledger} = ${D.counts.live} + ${D.counts.ranked} + ${D.counts.aside}`,
 `checksum ${D.checks.sum} over the board, ${D.checks.ledger} over the snapshot`);
-cell('walk-forward', `×${P.walk_miss}`,
+T('walk-forward', `×${P.walk_miss}`,
 `${P.n} priced rows; the boundary terms raise it to ×${bb['7-day growth'][3].toFixed(2)} / ×${bb['ln age'][3].toFixed(2)}`);
-cell('range honesty', `${S.half.p50}% / ${S.half.p80}%`,
+T('range honesty', `${S.half.p50}% / ${S.half.p80}%`,
 `P50 / P80 on the other half; ×${S.mult.lo50}–×${S.mult.hi50} measured spread, not a dollar interval`);
-cell('odds fit', `${O.cmp.base.brier.toFixed(4)} → ${O.cmp.prior.brier.toFixed(4)}`,
+T('odds fit', `${O.cmp.base.brier.toFixed(4)} → ${O.cmp.prior.brier.toFixed(4)}`,
 `Brier on ${O.n} rows, ${O.pos} with a token; AUC ${O.cmp.base.auc.toFixed(3)} → ${O.cmp.prior.auc.toFixed(3)}`);
-cell('watchlist', `${D.counts.watch}/${D.counts.watch}`, 'every named row is on the board');
-cell('farm plan', `${D.tiers.farm} · ${D.tiers.marginal} · ${D.tiers.skip}`,
+T('watchlist', `${D.counts.watch}/${D.counts.watch}`, 'every named row is on the board');
+T('farm plan', `${D.tiers.farm} · ${D.tiers.marginal} · ${D.tiers.skip}`,
 `${usd(F.ticket)} ticket · ${(F.drop * 100).toFixed(0)}% drop · ${(F.tbill * 100).toFixed(1)}% carry · farm · marginal · skip`);
 const fk = D.fork, ft = fk.farm_total;
-cell('fork picks', `${fk.now} now / ${fk.wait} wait / ${fk.unpriced} unpriced`,
-`farm tier ${fk.farm_now} now / ${fk.farm_wait} wait; live-branch net ${usd2(fk.live_net)} at the ${usd(fk.ticket)} ticket`);
-cell('Σ implied', usd(fk.board_total),
-`the same total the worth × odds cell re-runs row by row: ${usd(check.shipped)}`);
-cell('ghost rebuild', `${usd(fk.ghost.delta)} ours minus ghost`,
+T('fork picks', `${fk.now} now / ${fk.wait} wait / ${fk.unpriced} unpriced`,
+`farm tier ${fk.farm_now} now / ${fk.farm_wait} wait; live-branch net ${u(fk.live_net)} at the ${usd(fk.ticket)} ticket`);
+T('Σ implied', usd(fk.board_total),
+`the same total the worth × odds cell re-runs row by row: ${usd(J.shipped)}`);
+T('ghost rebuild', `${usd(fk.ghost.delta)} ours minus ghost`,
 `${fk.ghost.match}/${fk.ghost.rows} rows match the shipped base to 1e-6, max residual ${fk.ghost.max} · ${fk.ghost.stage}`);
-cell('farm tier', `${money(ft.gross)} − ${money(ft.gas)} − ${money(ft.carry)} = ${money(ft.net)}`,
+T('farm tier', `${money(ft.gross)} − ${money(ft.gas)} − ${money(ft.carry)} = ${money(ft.net)}`,
 `${ft.n} farm rows, one week at the ticket; net is what the tier adds after gas and carry`);
-cell('standing', `${O.cmp.prior.brier.toFixed(6)} / ${O.cmp.prior.auc.toFixed(6)}`,
+T('standing', `${O.cmp.prior.brier.toFixed(6)} / ${O.cmp.prior.auc.toFixed(6)}`,
 `Brier / AUC against the base stage ${O.cmp.base.brier.toFixed(6)} / ${O.cmp.base.auc.toFixed(6)}; the fork does not move either`);
 })();
 function peekAt(r) {
@@ -705,7 +705,7 @@ const r = picked;
 const b = $('peek');
 b.textContent = '';
 b.append(el('h3', '', `row ${r[C.rank]} of ${R.length}`));
-b.append(el('div', 'pname2', r[C.name]), el('div', 'psub', `${r[C.cat]} · ${r[C.chain]} · ${BADGE[r[C.badge]]} · ${r[C.age] === null ? 'undated' : nf(r[C.age]) + 'd'}`));
+b.append(el('div', 'pname2', r[C.name]), el('div', 'psub', `${r[C.cat]} · ${r[C.chain]} · ${ae[r[C.badge]]} · ${r[C.age] === null ? 'undated' : nf(r[C.age]) + 'd'}`));
 const q = planFor(r);
 const add = (k, v) => {
 const d = el('div', 'prow');
@@ -713,11 +713,11 @@ d.append(el('span', '', k), el('b', '', v));
 b.append(d);
 };
 if (!SHOT) {
-add('implied P25–P75', `${usd2(r[C.b25])}–${usd2(r[C.b75])}`);
-add('implied P10–P90', `${usd2(r[C.b10])}–${usd2(r[C.b90])}`);
-add('rank range P10–P90', `${rankRange(r)} of ${R.length}`);
+add('implied P25–P75', `${u(r[C.b25])}–${u(r[C.b75])}`);
+add('implied P10–P90', `${u(r[C.b10])}–${u(r[C.b90])}`);
+add('rank range P10–P90', `${ar(r)} of ${R.length}`);
 add('odds', `${Math.round(r[C.odds] * 100)}% (${r[C.odds].toFixed(6)})`);
-add('worth', usd2(r[C.worth]));
+add('worth', u(r[C.worth]));
 }
 add('farm verdict', q.tier);
 add('farm net', money(q.net));
@@ -729,7 +729,7 @@ b.append(fb);
 b.append(el('p', 'pnote',
 `Both branches exact at the ${usd(F.ticket)} ticket from the row's shipped farm digits: now = gross − gas − carry, wait = net plus one week of gross minus carry. The kept branch is the only one left in the DOM.`));
 if (!SHOT) {
-b.append(el('p', 'pnote', `worth × odds = ${usd2(r[C.worth])} × ${r[C.odds].toFixed(6)} = ${usd2(r[C.imp])} · gap ${usd2(Math.abs(Math.round(r[C.worth] * r[C.odds]) - r[C.imp]))}. The band is measured spread, not a dollar interval.`));
+b.append(el('p', 'pnote', `worth × odds = ${u(r[C.worth])} × ${r[C.odds].toFixed(6)} = ${u(r[C.imp])} · gap ${u(Math.abs(Math.round(r[C.worth] * r[C.odds]) - r[C.imp]))}. The band is measured spread, not a dollar interval.`));
 const go = el('button', 'xbtn', 'open the full row →');
 go.onclick = () => { location.hash = '#/r/' + r[C.rank]; };
 b.append(go);
@@ -738,22 +738,22 @@ b.append(go);
 draw();
 peekAt(picked);
 const cap = { v: rp.t };
-const carryAt = (capUsd, hold) => Math.round(capUsd * F.tbill * hold / 365 * 100) / 100;
+const carryAt = (ai, hold) => Math.round(ai * F.tbill * hold / 365 * 100) / 100;
 function gasCents(gas) {
 const total = cen(gas);
 const out = F.tx.map((t) => Math.round(total * t / F.gas_tx));
 out[out.length - 1] = total - out.slice(0, -1).reduce((a, b) => a + b, 0);
 return out;
 }
-function planAt(r, capUsd) {
+function planAt(r, ai) {
 const f = r[C.farm];
 const hold = f.hold;
-const carry = carryAt(capUsd, hold);
-const exposure = Math.round(capUsd * r[C.imp] / Math.max(r[C.tvl], D.floor));
+const carry = carryAt(ai, hold);
+const exposure = Math.round(ai * r[C.imp] / Math.max(r[C.tvl], D.floor));
 const gross = Math.round(exposure * F.drop);
 const net = (cen(gross) - cen(f.gas) - cen(carry)) / 100;
 return {
-cap: capUsd, hold, carry, exposure, gross, net, gas: f.gas,
+cap: ai, hold, carry, exposure, gross, net, gas: f.gas,
 be: exposure > 0 ? (cen(f.gas) + cen(carry)) / exposure / 100 : 0,
 tier: net > carry ? 'farm' : net > 0 ? 'marginal' : 'skip',
 };
@@ -785,9 +785,9 @@ net: ((i >= 6 ? grossC : 0) - cum - hurdleC) / 100,
 });
 }
 const viewB = $('view-board');
-const viewD = $('view-detail');
+const X = $('view-detail');
 function detail(rank) {
-viewD.textContent = '';
+X.textContent = '';
 const r = R.find((x) => x[C.rank] === rank);
 if (!r) { location.hash = ''; return; }
 const w = Math.round(worth(r[C.ln], r[C.cat]));
@@ -796,7 +796,7 @@ const prnd = Number((z - [O.intercept, ...r[C.contrib]].map((x) => Number(x.toFi
 const p = Number(oddsOf(r).toFixed(6));
 const imp = Math.round(w * p);
 const catOff = OFF.get(r[C.cat]) || 0;
-const baseLogit = Math.log(baseOdds(r) / (1 - baseOdds(r)));
+const baseLogit = Math.log(ad(r) / (1 - ad(r)));
 const net = z - baseLogit;
 const crumb = el('div', 'crumb');
 const back = el('button', '', '← back to the board');
@@ -813,52 +813,52 @@ break;
 }, 0);
 };
 crumb.append(back, el('div', 'dim', `rank ${r[C.rank]} of ${R.length} · ${D.as_of} snapshot`));
-viewD.append(crumb);
+X.append(crumb);
 back.focus();
-const head = el('div', 'dhead');
-head.append(el('h2', '', r[C.name]));
-head.append(el('p', 'sub2', `${r[C.cat]} · ${r[C.chain]} · ${BADGE[r[C.badge]]} · ` +
+const aa = el('div', 'dhead');
+aa.append(el('h2', '', r[C.name]));
+aa.append(el('p', 'sub2', `${r[C.cat]} · ${r[C.chain]} · ${ae[r[C.badge]]} · ` +
 `${r[C.age] === null ? 'listing date unknown' : nf(r[C.age]) + ' days listed'} · ` +
-`TVL ${usd2(r[C.tvl])} on ${D.as_of}`));
+`TVL ${u(r[C.tvl])} on ${D.as_of}`));
 const bq = planFor(r);
-head.append(el('p', 'echo', `board economics · ${usd(rp.t)} ticket · ${(rp.d * 100).toFixed(0)}% drop · ${bq.hold}d hold → ${money(bq.net)} net · ${ph(bq.perHour)} · ${bq.tier}`));
+aa.append(el('p', 'echo', `board economics · ${usd(rp.t)} ticket · ${(rp.d * 100).toFixed(0)}% drop · ${bq.hold}d hold → ${money(bq.net)} net · ${ph(bq.perHour)} · ${bq.tier}`));
 const g = el('div', 'dgrid');
-const cell = (k, v, s) => {
+const T = (k, v, s) => {
 const d = el('div');
 d.append(el('div', 'k', k), el('div', 'v', v), el('div', 's', s));
 g.append(d);
 };
-cell('implied value', usd2(imp), `P25–P75 ${usd2(r[C.b25])}–${usd2(r[C.b75])} · rank range P10–P90 ${r[C.p10]}–${r[C.p90]}`);
-cell('worth if listed', usd2(w), `category multiple ×${(w / Math.max(r[C.tvl], 1)).toFixed(2)}`);
-cell('odds', pct(p, 1), `base stage ${pct(baseOdds(r), 1)} → ${pct(p, 1)}, category block net ${p4(net)}`);
-cell('7-day TVL', r[C.chg] === null ? '—' : sgn(r[C.chg], 1) + '%',
+T('implied value', u(imp), `P25–P75 ${u(r[C.b25])}–${u(r[C.b75])} · rank range P10–P90 ${r[C.p10]}–${r[C.p90]}`);
+T('worth if listed', u(w), `category multiple ×${(w / Math.max(r[C.tvl], 1)).toFixed(2)}`);
+T('odds', aq(p, 1), `base stage ${aq(ad(r), 1)} → ${aq(p, 1)}, category block net ${p4(net)}`);
+T('7-day TVL', r[C.chg] === null ? '—' : sgn(r[C.chg], 1) + '%',
 r[C.chg] === null ? 'not reported' : 'fitted at the odds stage, not the cap curve');
-head.append(g);
+aa.append(g);
 const vd = el('div', 'verdict');
-head.append(vd);
-viewD.append(head);
+aa.append(vd);
+X.append(aa);
 const fkp = el('div', 'panel');
 fkp.append(el('h3', '', 'The fork: farm now or wait, both priced'));
 const fbox = el('div', 'fbox');
 renderFork(fbox, r);
 fkp.append(fbox);
 fkp.append(el('p', 'note',
-`One function prices both branches from the shipped digits (gross ${cents(r[C.farm].gross)}, gas ${cents(r[C.farm].gas)}, carry ${cents(r[C.farm].carry)}, hold ${r[C.farm].hold}d, net ${money(r[C.farm].net)}): farm now exits at the hold; waiting one more week earns a week of gross and pays a week of carry. Each card prints its bracket in cents: now = [gross − gas] − carry, wait = net + [7/hold × (gross − carry)], so the bracket is the week the wait pays and the total is that bracket added once. k* is the wait's break-even in weeks; a wait that only pays past the hold is not a plan. Picking a branch removes the other card from the DOM, not just from view.`));
-viewD.append(fkp);
+`One function prices both branches from the shipped digits (gross ${G(r[C.farm].gross)}, gas ${G(r[C.farm].gas)}, carry ${G(r[C.farm].carry)}, hold ${r[C.farm].hold}d, net ${money(r[C.farm].net)}): farm now exits at the hold; waiting one more week earns a week of gross and pays a week of carry. Each card prints its bracket in cents: now = [gross − gas] − carry, wait = net + [7/hold × (gross − carry)], so the bracket is the week the wait pays and the total is that bracket added once. k* is the wait's break-even in weeks; a wait that only pays past the hold is not a plan. Picking a branch removes the other card from the DOM, not just from view.`));
+X.append(fkp);
 const a1 = el('div', 'panel');
 a1.append(el('h3', '', 'The arithmetic'));
 const work = el('div', 'work');
 work.innerHTML =
 `worth <span class="op">=</span> exp(${P.a} <span class="op">+</span> ${P.b} × ${r[C.ln]} ` +
 `<span class="op">${catOff < 0 ? '−' : '+'}</span> ${Math.abs(catOff).toFixed(4)} <span class="dim">(${hs(r[C.cat])})</span>) ` +
-`<span class="op">=</span> <b>${usd2(w)}</b><br>` +
+`<span class="op">=</span> <b>${u(w)}</b><br>` +
 `z <span class="op">=</span> ${O.intercept.toFixed(4)} <span class="op">+</span> ` +
 `${r[C.contrib].map((c) => (c < 0 ? '−' : '') + Math.abs(c).toFixed(4)).join(' ')} ` +
 `${prnd === 0 ? '' : `<span class="dim">${prnd < 0 ? '−' : '+'} ${Math.abs(prnd).toFixed(4)} rounding</span> `}<span class="op">=</span> ${z.toFixed(4)} <span class="dim">(4 dp terms; z is the exact sum rounded once)</span><br>` +
 `odds <span class="op">=</span> 1 / (1 + e<sup>−z</sup>) <span class="op">=</span> <b>${p.toFixed(6)}</b><br>` +
-`implied <span class="op">=</span> ${usd2(w)} × ${p.toFixed(6)} <span class="op">=</span> <b>${usd2(imp)}</b>`;
+`implied <span class="op">=</span> ${u(w)} × ${p.toFixed(6)} <span class="op">=</span> <b>${u(imp)}</b>`;
 a1.append(work);
-a1.append(el('p', 'note', `The board ships ${usd2(r[C.imp])}, these digits give ${usd2(imp)}: gap ${usd2(Math.abs(imp - r[C.imp]))}. Rows are priced from exact log TVL, contributions and intercept; odds round once to six decimals. Asserted per row: intercept + eleven contributions, rounded once, equals the shipped z to 4 dp (${check.item === 0 ? 'no row disagrees' : check.item + ' rows disagree'}); terms print to 4 dp, so the rounding line is that miss.`));
+a1.append(el('p', 'note', `The board ships ${u(r[C.imp])}, these digits give ${u(imp)}: gap ${u(Math.abs(imp - r[C.imp]))}. Rows are priced from exact log TVL, contributions and intercept; odds round once to six decimals. Asserted per row: intercept + eleven contributions, rounded once, equals the shipped z to 4 dp (${J.item === 0 ? 'no row disagrees' : J.item + ' rows disagree'}); terms print to 4 dp, so the rounding line is that miss.`));
 const a2 = el('div', 'panel');
 a2.append(el('h3', '', 'Where the odds come from'));
 const terms = el('div', 'terms');
@@ -866,9 +866,9 @@ const zeros = [];
 const dum = r[C.contrib].slice(6).reduce((x, y) => x + y, 0);
 O.cols.forEach((name, i) => {
 const v = r[C.contrib][i];
-if (Math.abs(v) < 5e-5) { zeros.push(labelOf(name)); return; }
+if (Math.abs(v) < 5e-5) { zeros.push(ag(name)); return; }
 const d = el('div', 't');
-d.append(el('span', 'a', labelOf(name)), el('b', cls(v), (v < 0 ? '−' : '') + Math.abs(v).toFixed(4)));
+d.append(el('span', 'a', ag(name)), el('b', cls(v), (v < 0 ? '−' : '') + Math.abs(v).toFixed(4)));
 terms.append(d);
 });
 a2.append(terms);
@@ -876,7 +876,7 @@ a2.append(el('p', 'note',
 (r[C.age] === null ? 'Listing date unknown, so the undated flag stands in for the clock. '
 : `This row is ${(r[C.age] / 365.25).toFixed(1)} years without a token (the clock: ln(${nf(r[C.age])} days listed + 1) = ${Math.log(r[C.age] + 1).toFixed(3)}); `) +
 `the clock (${O.coef[1].toFixed(4)}/ln) and growth (${O.coef[3].toFixed(4)}/pt) are fitted here, not filters, carrying ` +
-`${r[C.contrib][1].toFixed(4)} and ${r[C.contrib][3].toFixed(4)} of z. Category block net ${p4(net)}: ${pct(baseOdds(r))} → ${pct(p)}. ` +
+`${r[C.contrib][1].toFixed(4)} and ${r[C.contrib][3].toFixed(4)} of z. Category block net ${p4(net)}: ${aq(ad(r))} → ${aq(p)}. ` +
 (Math.abs(dum) < 5e-5
 ? `No dummy is nonzero (${r[C.cat]} is the reference category): the net is the block's refit of shared terms and intercept. `
 : `Dummies carry ${p4(dum)}; the other ${p4(net - dum)} is the block's refit of shared terms and intercept. `) +
@@ -886,22 +886,22 @@ a2.append(el('p', 'note',
 : 'Off the watchlist: no watched flag applied.')));
 const row1 = el('div', 'dcols');
 row1.append(a1, a2);
-viewD.append(row1);
+X.append(row1);
 const pl = el('div', 'panel');
 pl.append(el('h3', '', 'If it launches, the eight steps at your cap'));
 const caprow = el('div', 'caprow');
 const caplab = el('label', '', 'plan cap');
 caplab.htmlFor = 'cap';
 caprow.append(caplab);
-const range = el('input');
-range.type = 'range';
-range.id = 'cap';
-range.min = '1000';
-range.max = '20000';
-range.step = '500';
-range.value = cap.v;
-const outv = el('output', '', usd2(cap.v));
-caprow.append(range, outv, el('span', 'hint',
+const Z = el('input');
+Z.type = 'range';
+Z.id = 'cap';
+Z.min = '1000';
+Z.max = '20000';
+Z.step = '500';
+Z.value = cap.v;
+const outv = el('output', '', u(cap.v));
+caprow.append(Z, outv, el('span', 'hint',
 `drag: every figure below re-prices · ${F.max} positions, ${usd(F.reserve)} reserve outside the plan`));
 const fl = el('p', 'farmline');
 const tbl = el('table', 'plan');
@@ -914,7 +914,7 @@ const tb = tbl.tBodies[0];
 const tot = el('p', 'note');
 const trigs = el('div', 'trigs');
 pl.append(caprow, fl, tbl, tot, trigs);
-viewD.append(pl);
+X.append(pl);
 const ch = el('div', 'panel');
 ch.append(el('h3', '', 'The same plan across chains'));
 const cht = el('table', 'local');
@@ -932,7 +932,7 @@ const sen = el('p', 'note');
 se.append(sen);
 const row2 = el('div', 'dcols');
 row2.append(ch, se);
-viewD.append(row2);
+X.append(row2);
 const a3 = el('div', 'panel');
 a3.append(el('h3', '', 'Neighbours on the cap curve'));
 const near = (q) => Math.abs(Math.log(q[3] + 1) - Math.log(r[C.tvl] + 1));
@@ -940,10 +940,10 @@ const rest = D.peers.filter((q) => q[0] !== r[C.slug]);
 const byNear = [...rest].sort((x, y) => near(x) - near(y) || x[0].localeCompare(y[0]));
 const catRows = rest.filter((q) => q[2] === r[C.cat]).sort((x, y) => near(x) - near(y) || x[0].localeCompare(y[0])).slice(0, 8);
 const tag = new Map();
-const shown = [];
-for (const q of catRows) { if (!tag.has(q[0])) { tag.set(q[0], 'category'); shown.push(q); } }
+const al = [];
+for (const q of catRows) { if (!tag.has(q[0])) { tag.set(q[0], 'category'); al.push(q); } }
 for (const q of byNear.slice(0, 6)) {
-if (!tag.has(q[0])) { tag.set(q[0], 'nearest'); shown.push(q); } else tag.set(q[0], 'both');
+if (!tag.has(q[0])) { tag.set(q[0], 'nearest'); al.push(q); } else tag.set(q[0], 'both');
 }
 const pt = el('table', 'local');
 const pb = el('tbody');
@@ -951,16 +951,16 @@ const hr = el('tr');
 hr.append(el('td', 'b', 'peer'), el('td', 'c', 'TVL'), el('td', 'c', 'curve'), el('td', 'c', 'actual'),
 el('td', 'c', 'odds'), el('td', 'c', 'implied'));
 pb.append(hr);
-for (const q of shown) {
+for (const q of al) {
 const tr = el('tr');
 tr.append(el('td', 'a', `${q[1]} · ${tag.get(q[0])}`), el('td', 'c', '$' + nf(q[3])),
 el('td', 'c', '×' + (q[5] / q[3]).toFixed(2)), el('td', 'c', '×' + (q[4] / q[3]).toFixed(2)),
-el('td', 'c', q[6] === null ? '—' : q[6].toFixed(6)), el('td', 'c', q[7] === null ? '—' : usd2(q[7])));
+el('td', 'c', q[6] === null ? '—' : q[6].toFixed(6)), el('td', 'c', q[7] === null ? '—' : u(q[7])));
 pb.append(tr);
 }
 pt.append(pb);
 a3.append(pt);
-const withOdds = shown.filter((q) => q[6] !== null);
+const withOdds = al.filter((q) => q[6] !== null);
 const top = withOdds.reduce((m, q) => (m === null || q[6] > m[6] ? q : m), null);
 const catOdds = catRows.filter((q) => q[6] !== null && q[6] !== undefined).sort((a, b) => b[6] - a[6]);
 const beats = catOdds.filter((q) => q[6] > r[C.odds]).length;
@@ -969,7 +969,7 @@ const ratio = first ? r[C.imp] / first[7] : null;
 const drivers = O.cols.map((n, i) => [n, r[C.contrib][i]]).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 2);
 a3.append(el('p', 'note', `Each peer is left out of its own fit: its curve multiple comes from the ${P.n}-row fit less that row; odds and implied value are its own board row; actual is what the market paid, as a TVL multiple. ` +
 `Odds ${r[C.odds].toFixed(6)}: ${beats === 0 ? 'highest of' : `below ${beats} of`} ${catOdds.length} priced same-category peers; nearest TVL ${first[1]} at ${first[6].toFixed(6)}; highest shown ${top[1]} at ${top[6].toFixed(6)}${top === first ? '' : ', further out in TVL'}. ` +
-`Implied ${usd2(r[C.imp])} is ${ratio.toFixed(2)}× ${first[1]} (${usd2(first[7])} at $${nf(first[3])} TVL); top contributions: ${drivers.map(([n, v]) => `${labelOf(n)} ${v.toFixed(4)}`).join(' and ')}.`));
+`Implied ${u(r[C.imp])} is ${ratio.toFixed(2)}× ${first[1]} (${u(first[7])} at $${nf(first[3])} TVL); top contributions: ${drivers.map(([n, v]) => `${ag(n)} ${v.toFixed(4)}`).join(' and ')}.`));
 const mg = el('div', 'panel');
 mg.append(el('h3', '', 'Closest marginals'));
 const mt = el('table', 'local');
@@ -977,20 +977,20 @@ const mb = el('tbody');
 const mh = el('tr');
 mh.append(el('td', 'b', 'rank'), el('td', 'b', 'row'), el('td', 'c', 'odds'), el('td', 'c', 'Δ odds'), el('td', 'c', 'implied'));
 mb.append(mh);
-const mgNear = R.filter((x) => x !== r)
+const ap = R.filter((x) => x !== r)
 .sort((x, y) => Math.abs(x[C.odds] - r[C.odds]) - Math.abs(y[C.odds] - r[C.odds]) || x[C.rank] - y[C.rank])
 .slice(0, 8);
-for (const x of mgNear) {
+for (const x of ap) {
 const tr = el('tr');
 const d = x[C.odds] - r[C.odds];
 tr.append(el('td', 'c', String(x[C.rank])), el('td', 'a', x[C.name]), el('td', 'c', x[C.odds].toFixed(6)),
-el('td', 'c', (d < 0 ? '−' : '+') + Math.abs(d).toFixed(6)), el('td', 'c', usd2(x[C.imp])));
+el('td', 'c', (d < 0 ? '−' : '+') + Math.abs(d).toFixed(6)), el('td', 'c', u(x[C.imp])));
 mb.append(tr);
 }
 mt.append(mb);
 mg.append(mt);
 mg.append(el('p', 'note',
-`Rank sorts implied value, not odds, so nearest odds can sit far from nearest rank: ${mgNear[0][C.name]} at rank ${mgNear[0][C.rank]} is ${Math.abs(mgNear[0][C.odds] - r[C.odds]).toFixed(6)} away, under the shipped 6-dp precision.`));
+`Rank sorts implied value, not odds, so nearest odds can sit far from nearest rank: ${ap[0][C.name]} at rank ${ap[0][C.rank]} is ${Math.abs(ap[0][C.odds] - r[C.odds]).toFixed(6)} away, under the shipped 6-dp precision.`));
 const nf2 = el('div', 'panel');
 nf2.append(el('h3', '', 'Never farm these'));
 const nt = el('table', 'local');
@@ -1002,25 +1002,25 @@ const nn = el('p', 'note');
 nf2.append(nn);
 const row3 = el('div', 'dcols');
 row3.append(a3, mg);
-viewD.append(row3);
-viewD.append(nf2);
+X.append(row3);
+X.append(nf2);
 function paint() {
 const q = planAt(r, cap.v);
-outv.textContent = usd2(q.cap);
+outv.textContent = u(q.cap);
 vd.className = 'verdict ' + q.tier;
 if (q.tier === 'skip') {
-vd.innerHTML = `<b>${money(q.net)}</b> at a ${usd2(q.cap)} cap — <b>skip</b>: gross ${cents(q.gross)} never ` +
-`clears ${cents(q.gas)} gas plus ${cents(q.carry)} carry. Both sides scale with the cap, so the sign is the ` +
-`same at $1,000 and at $20,000; ${usd2(q.exposure)} of exposure earns ${cents(q.gross)} at a ${(F.drop * 100).toFixed(0)}% drop.`;
+vd.innerHTML = `<b>${money(q.net)}</b> at a ${u(q.cap)} cap — <b>skip</b>: gross ${G(q.gross)} never ` +
+`clears ${G(q.gas)} gas plus ${G(q.carry)} carry. Both sides scale with the cap, so the sign is the ` +
+`same at $1,000 and at $20,000; ${u(q.exposure)} of exposure earns ${G(q.gross)} at a ${(F.drop * 100).toFixed(0)}% drop.`;
 } else {
-vd.innerHTML = `<b>${money(q.net)}</b> at a ${usd2(q.cap)} cap on ${hs(r[C.chain])} — <b>${q.tier}</b>: gross ` +
-`${cents(q.gross)} clears ${cents(q.gas)} gas and ${cents(q.carry)} carry, break-even drop ` +
+vd.innerHTML = `<b>${money(q.net)}</b> at a ${u(q.cap)} cap on ${hs(r[C.chain])} — <b>${q.tier}</b>: gross ` +
+`${G(q.gross)} clears ${G(q.gas)} gas and ${G(q.carry)} carry, break-even drop ` +
 `${(q.be * 100).toFixed(2)}%, ${(F.min.reduce((s, x) => s + x, 0) / 60).toFixed(1)} hands-on hours.` +
 (q.tier === 'farm' ? ` ${F.max} of these fit the plan; the reserve stays out.` : '');
 }
-fl.innerHTML = `${usd(q.cap)} ticket × ${usd2(imp)} implied ÷ ${usd(r[C.tvl])} TVL = <b>${usd2(q.exposure)}</b> ` +
-`of exposure at a ${(F.drop * 100).toFixed(0)}% drop share → ${cents(q.gross)} gross, less ${cents(q.gas)} gas on ` +
-`${hs(r[C.chain])} and ${cents(q.carry)} carry over ${q.hold} days → <b>${money(q.net)}</b> net. ` +
+fl.innerHTML = `${usd(q.cap)} ticket × ${u(imp)} implied ÷ ${usd(r[C.tvl])} TVL = <b>${u(q.exposure)}</b> ` +
+`of exposure at a ${(F.drop * 100).toFixed(0)}% drop share → ${G(q.gross)} gross, less ${G(q.gas)} gas on ` +
+`${hs(r[C.chain])} and ${G(q.carry)} carry over ${q.hold} days → <b>${money(q.net)}</b> net. ` +
 `Break-even drop ${(q.be * 100).toFixed(2)}%.`;
 tb.textContent = '';
 let gasSum = 0;
@@ -1031,19 +1031,19 @@ minSum += st.min;
 const tr = el('tr', st.n >= 7 ? 'exit' : '');
 tr.append(el('td', 'st', String(st.n)));
 tr.append(el('td', 'act', st.text));
-tr.append(el('td', 'n', st.gas > 0 ? cents(st.gas) : '—'));
-tr.append(el('td', 'n', st.hurdle > 0 ? cents(st.hurdle) : '—'));
+tr.append(el('td', 'n', st.gas > 0 ? G(st.gas) : '—'));
+tr.append(el('td', 'n', st.hurdle > 0 ? G(st.hurdle) : '—'));
 tr.append(el('td', 'n', q.exposure > 0 ? (st.be * 100).toFixed(2) + '%' : '—'));
 tr.append(el('td', 'n', String(st.min)));
 tr.append(el('td', 'n ' + cls(st.net), money(st.net)));
 tb.append(tr);
 }
-tot.textContent = `Eight steps, ${F.tx.reduce((s, x) => s + x, 0)} transactions, ${cents(gasSum)} gas, ${minSum} hands-on minutes (${(minSum / 60).toFixed(1)} h), ${cents(q.carry)} carry over ${q.hold} days: ${money(q.net)} net. Running net stays negative until step 7: gross lands on sale.`;
+tot.textContent = `Eight steps, ${F.tx.reduce((s, x) => s + x, 0)} transactions, ${G(gasSum)} gas, ${minSum} hands-on minutes (${(minSum / 60).toFixed(1)} h), ${G(q.carry)} carry over ${q.hold} days: ${money(q.net)} net. Running net stays negative until step 7: gross lands on sale.`;
 const t = [
 ['exit — drop share', `${(q.be * 200).toFixed(2)}%`,
-`twice the break-even; ${usd2(Math.round(q.exposure * q.be * 2))} on ${usd2(q.exposure)}, or day ${q.hold}`],
+`twice the break-even; ${u(Math.round(q.exposure * q.be * 2))} on ${u(q.exposure)}, or day ${q.hold}`],
 ['kill — TVL', '−30%', `${usd(r[C.tvl] * 0.7)} or lower from entry: out inside 24 hours`],
-['kill — position', '−35%', `${usd2(Math.round(q.exposure * 0.65))} of ${usd2(q.exposure)}: exit, revoke`],
+['kill — position', '−35%', `${u(Math.round(q.exposure * 0.65))} of ${u(q.exposure)}: exit, revoke`],
 ];
 trigs.textContent = '';
 for (const [k, v, s] of t) {
@@ -1058,7 +1058,7 @@ const net = Math.round((q.gross - gas - q.carry) * 100) / 100;
 const share = q.gross > 0 ? gas / q.gross : 1;
 const verdict = net > q.carry ? 'enter' : net > 0 ? 'thin' : 'skip';
 const tr = el('tr');
-tr.append(el('td', 'a', name), el('td', 'c', cents(gas)), el('td', 'c', (share * 100).toFixed(0) + '%'),
+tr.append(el('td', 'a', name), el('td', 'c', G(gas)), el('td', 'c', (share * 100).toFixed(0) + '%'),
 el('td', 'c ' + cls(net), money(net)), el('td', 'c ' + cls(net), verdict));
 chb.append(tr);
 }
@@ -1072,7 +1072,7 @@ c.append(el('i', '', `${(drop * 100).toFixed(0)}% / ${hold}d`), document.createT
 sg.append(c);
 }
 }
-sen.textContent = `Each cell is one drop share and hold at the ${usd2(q.cap)} cap: same exposure and gas, the carry that hold costs. Red cells are plans this build would not run.`;
+sen.textContent = `Each cell is one drop share and hold at the ${u(q.cap)} cap: same exposure and gas, the carry that hold costs. Red cells are plans this build would not run.`;
 const all = R.map((x) => ({ x, q: planAt(x, q.cap) }))
 .filter((o) => o.q.tier === 'skip')
 .sort((a, b) => ((a.x[C.cat] === r[C.cat] ? 0 : 1) - (b.x[C.cat] === r[C.cat] ? 0 : 1)) || a.q.net - b.q.net)
@@ -1081,14 +1081,14 @@ nb.textContent = '';
 for (const o of all) {
 const tr = el('tr', 'row');
 tr.style.cursor = 'pointer';
-tr.append(el('td', 'a', o.x[C.name]), el('td', 'c', o.x[C.chain]), el('td', 'c', cents(o.q.gross)),
-el('td', 'c', cents(o.q.gas + o.q.carry)), el('td', 'c ' + cls(o.q.net), money(o.q.net)));
+tr.append(el('td', 'a', o.x[C.name]), el('td', 'c', o.x[C.chain]), el('td', 'c', G(o.q.gross)),
+el('td', 'c', G(o.q.gas + o.q.carry)), el('td', 'c ' + cls(o.q.net), money(o.q.net)));
 tr.onclick = () => { location.hash = '#/r/' + o.x[C.rank]; };
 nb.append(tr);
 }
-nn.textContent = `Rows this plan refuses at the same ${usd2(q.cap)} cap, nearest category first. The rule is arithmetic, not taste: gross is ${(F.drop * 100).toFixed(0)}% of the exposure the implied value buys, carry is ${(F.tbill * 100).toFixed(1)}% a year on the ticket, so a row with implied value under ${(F.tbill * 10).toFixed(2)}× its TVL cannot pay the carry at any cap.`;
+nn.textContent = `Rows this plan refuses at the same ${u(q.cap)} cap, nearest category first. The rule is arithmetic, not taste: gross is ${(F.drop * 100).toFixed(0)}% of the exposure the implied value buys, carry is ${(F.tbill * 100).toFixed(1)}% a year on the ticket, so a row with implied value under ${(F.tbill * 10).toFixed(2)}× its TVL cannot pay the carry at any cap.`;
 }
-range.oninput = () => { cap.v = Number(range.value); paint(); };
+Z.oninput = () => { cap.v = Number(Z.value); paint(); };
 paint();
 }
 const safeDecode = (s) => { try { return decodeURIComponent(s); } catch { return s; } };
@@ -1106,9 +1106,9 @@ draw();
 const hr = /^#\/r\/(\d+)$/.exec(location.hash);
 const rank = hr ? Number(hr[1]) : Number(sp.get('r') ?? 0);
 viewB.hidden = true;
-viewD.hidden = true;
+X.hidden = true;
 if (rank > 0) {
-viewD.hidden = false;
+X.hidden = false;
 detail(rank);
 } else {
 viewB.hidden = false;
@@ -1125,13 +1125,13 @@ if (farmRow) peekAt(farmRow);
 // The end proof in one line, every figure from data.js, nothing typed.
 const fk = D.fork, ft = fk.farm_total, e = O.cmp;
 const ep = el('p', 'endproof',
-`End proof, re-run on this page: fork picks ${fk.farm_now} now / ${fk.farm_wait} wait / ${fk.unpriced} unpriced (${fk.now} now / ${fk.wait} wait over all rows) · live-branch net ${usd2(fk.live_net)} · ghost Δ ${usd(fk.ghost.delta)} (${fk.ghost.match}/${fk.ghost.rows} rows) · Σ implied ${usd(fk.board_total)} = ${usd(check.shipped)} · farm tier ${money(ft.gross)} − ${money(ft.gas)} − ${money(ft.carry)} = ${money(ft.net)} · Brier ${e.prior.brier.toFixed(6)} / AUC ${e.prior.auc.toFixed(6)}, unchanged by the fork (base ${e.base.brier.toFixed(6)} / ${e.base.auc.toFixed(6)})`);
+`End proof, re-run on this page: fork picks ${fk.farm_now} now / ${fk.farm_wait} wait / ${fk.unpriced} unpriced (${fk.now} now / ${fk.wait} wait over all rows) · live-branch net ${u(fk.live_net)} · ghost Δ ${usd(fk.ghost.delta)} (${fk.ghost.match}/${fk.ghost.rows} rows) · Σ implied ${usd(fk.board_total)} = ${usd(J.shipped)} · farm tier ${money(ft.gross)} − ${money(ft.gas)} − ${money(ft.carry)} = ${money(ft.net)} · Brier ${e.prior.brier.toFixed(6)} / AUC ${e.prior.auc.toFixed(6)}, unchanged by the fork (base ${e.base.brier.toFixed(6)} / ${e.base.auc.toFixed(6)})`);
 $('proof').after(ep);
 }
 $('foot-1').textContent =
 `Read ${D.counts.ledger} protocols from the ${D.as_of} snapshot, kept the ${D.counts.ranked} with no token, priced them in one line. Odds: logistic fit on ${O.n} rows, ${O.pos} with a token; cap curve: Huber fit on ${P.n} priced, dated rows.`;
 $('foot-2').textContent =
-`Every number the page needs is on it: log TVL, eleven contributions and the intercept per row; odds are the logistic of those digits. Re-running all ${R.length} rows reproduces the board total to the dollar (${usd(check.shipped)}, gap ${usd2(Math.abs(check.sum - check.shipped))}), ${gapRows === 0 ? 'not one row differs' : gapRows + ' rows differ'} on worth, odds or implied value. The plan is the same arithmetic: ${usd(F.ticket)} ticket, ${(F.drop * 100).toFixed(0)}% drop share, ${(F.tbill * 100).toFixed(1)}% carry, recorded gas. Not investment advice.`;
+`Every number the page needs is on it: log TVL, eleven contributions and the intercept per row; odds are the logistic of those digits. Re-running all ${R.length} rows reproduces the board total to the dollar (${usd(J.shipped)}, gap ${u(Math.abs(J.sum - J.shipped))}), ${af === 0 ? 'not one row differs' : af + ' rows differ'} on worth, odds or implied value. The plan is the same arithmetic: ${usd(F.ticket)} ticket, ${(F.drop * 100).toFixed(0)}% drop share, ${(F.tbill * 100).toFixed(1)}% carry, recorded gas. Not investment advice.`;
 (function seam() {
 let bad = 0;
 for (const r of R) {
