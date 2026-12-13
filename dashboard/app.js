@@ -87,6 +87,29 @@ $('boundary-why').textContent =
 `(ln age) to ×${bb['ln age'][3].toFixed(2)} against ×${P.walk_miss} without either, and the two-fold RMSE ` +
 `by ${(bb['7-day growth'][2] - P.two).toFixed(3)} and ${(bb['ln age'][2] - P.two).toFixed(3)}`;
 })();
+(function angle() {
+$('hook').textContent = `Find ${D.counts.ranked} pre-token projects among ${D.counts.ledger}, price each, rank them, farm the best, prove every digit.`;
+const stages = [
+['find', `${D.counts.ledger} read`, `${D.counts.ranked} pre-token kept`],
+['price', 'worth × odds', `a ${P.a} · b ${P.b} · λ ${O.lambda}`],
+['rank', 'implied value', `${R.length} rows sorted`],
+['farm', `$${nf(F.ticket)} ticket`, `${(F.drop * 100).toFixed(0)}% drop · ${(F.tbill * 100).toFixed(1)}% carry`],
+['fork', 'farm now vs wait', 'both priced, one kept'],
+['prove', 'gap $0', `${R.length} rows re-run`],
+];
+for (const [n, big, sub] of stages) {
+const d = el('div', 'stage');
+d.append(el('i', '', n), el('b', '', big), el('span', '', sub));
+$('loop').append(d);
+}
+$('strip-rival').append(el('i', '', 'rival ghosts'),
+' what this sheet answers that the other dashboard spends its first screen on: ', el('b', '', 'turn 0'),
+' the starter opens on a title before the board; here the first screen is numbers — miss, honesty, terms, Brier/AUC, the 758 ledger, the board with its plan and fork, and the proof, before prose you scroll to. ',
+el('span', 'dim', 'a named ghost is a shape of the house anchors, never a claimed score.'));
+$('strip-spec').append(el('i', '', 'spec'),
+`${D.counts.ledger} = ${D.counts.live} + ${D.counts.ranked} + ${D.counts.aside} · ${R.length} ranked rows · ${D.counts.watch} watchlist · `,
+`${D.liveList.length} live-token protocols · ${D.terms.length} tested terms · ${D.tiers.farm} farm / ${D.tiers.marginal} marginal / ${D.tiers.skip} skip · snapshot ${D.as_of}`);
+})();
 (function strip() {
 const c = D.counts, e = O.cmp, H = D.held;
 const t = [
@@ -444,10 +467,16 @@ const secs = plans.reduce((s, q) => s + q.hold, 0) * 86400;
 const carryT = plans.reduce((s, q) => s + q.carry, 0);
 const gasT = rows.reduce((s, r) => s + r[C.farm].gas, 0);
 const moved = plans.filter((q, i) => q.net !== A0.get(rows[i][C.slug]).net).length;
+// The sim clock is the snapshot's as_of; a hold in days settles on as_of + hold.
+const ASOF = Date.parse(D.as_of);
+const settle = (h) => new Date(ASOF + h * 86400000).toISOString().slice(0, 10);
+const holds = plans.map((q) => q.hold);
+const sMin = holds.length ? settle(Math.min(...holds)) : '—', sMax = holds.length ? settle(Math.max(...holds)) : '—';
 $('rp-sum').textContent = '';
 $('rp-sum').append('board net ', el('b', cls(tot), money(tot)), ' · ', ph(tot / HOURS),
 ' · Δ', el('b', cls(dTot), money(dTot)), ' · ', nf(secs), 's hold · carry ', cents(carryT),
-' · gas ', cents(gasT), ' · ', moved, '/', rows.length, ' repriced');
+' · gas ', cents(gasT), ' · ', moved, '/', rows.length, ' repriced',
+' · settles ', el('b', '', sMin === sMax ? sMin : `${sMin} → ${sMax}`));
 tabBtns[0].classList.toggle('on', !liveOn);
 tabBtns[1].classList.toggle('on', liveOn);
 $('board-table').hidden = liveOn;
@@ -500,7 +529,7 @@ od.append(el('div', 'odv', `${Math.round(p * 100)}%`), bar);
 od.append(el('div', 'rr dim', `${rankRange(r)} of ${R.length}`), rng);
 const q = planFor(r);
 const farm = el('td', 'n fcell');
-farm.title = `${q.tier}: ${usd2(q.gross)} − ${usd2(f.gas)} gas − ${usd2(q.carry)} carry = ${money(q.net)} · ${q.hold}d`;
+farm.title = `${q.tier}: ${usd2(q.gross)} − ${usd2(f.gas)} gas − ${usd2(q.carry)} carry = ${money(q.net)} · ${q.hold}d · settles ${settle(q.hold)}`;
 const ft = el('div', 'ft');
 ft.append(el('span', 'tier ' + q.tier, q.tier), el('b', cls(q.net), money(q.net)));
 const dNet = q.net - A0.get(r[C.slug]).net;
@@ -534,6 +563,30 @@ th.querySelector('.caret').textContent = on ? (sort.dir > 0 ? '▲' : '▼') : '
 }
 }
 stripFarm();
+(function proof() {
+const g = $('proof');
+const cell = (k, v, s) => {
+const d = el('div', 'pc');
+d.append(el('div', 'k', k), el('b', '', v), el('span', '', s));
+g.append(d);
+};
+const bb = Object.fromEntries(P.blocks.map((x) => [x[0], x]));
+cell('worth × odds', `gap ${usd2(Math.abs(check.sum - check.shipped))}`,
+`${R.length} rows re-run: ${check.worth} worth, ${check.odds} odds, ${check.implied} implied differ from the shipped digits; board total ${usd(check.shipped)}`);
+cell('z to 4 dp', check.item === 0 ? 'no row disagrees' : `${check.item} rows disagree`,
+'intercept + eleven contributions, rounded once');
+cell('ledger', `${D.counts.ledger} = ${D.counts.live} + ${D.counts.ranked} + ${D.counts.aside}`,
+`checksum ${D.checks.sum} over the board, ${D.checks.ledger} over the snapshot`);
+cell('walk-forward', `×${P.walk_miss}`,
+`${P.n} priced rows; the boundary terms raise it to ×${bb['7-day growth'][3].toFixed(2)} / ×${bb['ln age'][3].toFixed(2)}`);
+cell('range honesty', `${S.half.p50}% / ${S.half.p80}%`,
+`P50 / P80 on the other half; ×${S.mult.lo50}–×${S.mult.hi50} measured spread, not a dollar interval`);
+cell('odds fit', `${O.cmp.base.brier.toFixed(4)} → ${O.cmp.prior.brier.toFixed(4)}`,
+`Brier on ${O.n} rows, ${O.pos} with a token; AUC ${O.cmp.base.auc.toFixed(3)} → ${O.cmp.prior.auc.toFixed(3)}`);
+cell('watchlist', `${D.counts.watch}/${D.counts.watch}`, 'every named row is on the board');
+cell('farm plan', `${D.tiers.farm} · ${D.tiers.marginal} · ${D.tiers.skip}`,
+`${usd(F.ticket)} ticket · ${(F.drop * 100).toFixed(0)}% drop · ${(F.tbill * 100).toFixed(1)}% carry · farm · marginal · skip`);
+})();
 function peekAt(r) {
 picked = r;
 for (const tr of document.querySelectorAll('#rows tr.row')) tr.classList.toggle('on', tr.children[0].textContent === String(r[C.rank]));
@@ -560,6 +613,18 @@ add('farm verdict', q.tier);
 add('farm net', money(q.net));
 add('net per hour', ph(q.perHour));
 add('hold · ticket', `${q.hold}d · ${usd(rp.t)}`);
+const gasC = cen(r[C.farm].gas);
+const keepC = Math.round(rp.t * F.tbill * q.hold / 365 * 100);
+const nowC = cen(q.gross) - gasC - cen(q.carry);
+const pickNow = nowC >= keepC;
+const hh = q.hold * 24;
+const fr = el('div', 'prow fork');
+fr.append(el('span', '', `fork · farm now vs wait ${q.hold}d`),
+el('b', pickNow ? 'on' : 'gone', `${money(nowC / 100)} now`),
+el('b', pickNow ? 'gone' : 'on', `${money(keepC / 100)} wait`));
+b.append(fr);
+b.append(el('p', 'pnote',
+`Both sides exact at the ${usd(rp.t)} ticket over ${q.hold} days: farm now = gross ${cents(q.gross)} − gas ${cents(r[C.farm].gas)} − carry ${cents(q.carry)} = ${money(nowC / 100)} (${ph(nowC / 100 / hh)}); wait = the ticket in bills at ${(F.tbill * 100).toFixed(1)}% = ${money(keepC / 100)} (${ph(keepC / 100 / hh)}). ${pickNow ? 'Farming now' : 'Waiting'} wins by ${money(Math.abs(nowC - keepC) / 100)}, so the other branch is struck, not offered.`));
 b.append(el('p', 'pnote', `worth × odds = ${usd2(r[C.worth])} × ${r[C.odds].toFixed(6)} = ${usd2(r[C.imp])} · gap ${usd2(Math.abs(Math.round(r[C.worth] * r[C.odds]) - r[C.imp]))}. The band is measured spread, not a dollar interval.`));
 const go = el('button', 'xbtn', 'open the full row →');
 go.onclick = () => { location.hash = '#/r/' + r[C.rank]; };

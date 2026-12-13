@@ -133,24 +133,36 @@
   };
   const readSum = () => {
     const t = document.getElementById('rp-sum').textContent;
+    const dates = [...t.matchAll(/(\d{4}-\d{2}-\d{2})/g)].map((m) => m[1]);
     return {
       text: t,
       net: num(/board net ([-+\u2212]?\$[\d,.]+)/.exec(t)?.[1]),
       secs: parseFloat((/([\d,]+)s hold/.exec(t)?.[1] ?? 'NaN').replace(/,/g, '')),
       delta: num(/\u0394([-+\u2212]?\$[\d,.]+)/.exec(t)?.[1]),
       moved: parseInt(/(\d+)\/\d+ repriced/.exec(t)?.[1] ?? 'NaN', 10),
+      settle: dates.length === 1 ? [dates[0], dates[0]] : dates,
     };
   };
+  // The sim clock: every printed settle date must be the snapshot's as_of + that row's hold days.
+  const ASOF = Date.parse(window.RADAR.as_of);
+  const dateOf = (h) => new Date(ASOF + h * 86400000).toISOString().slice(0, 10);
+  const holdsOf = () => [...document.querySelectorAll('#rows tr.row .fcell')].map((e) => {
+    const m = /· ([\d.]+)d · settles (\d{4}-\d{2}-\d{2})$/.exec(e.title);
+    return { hold: m ? parseFloat(m[1]) : NaN, date: m?.[2] };
+  });
   const base = readSum();
   const close = (a, b, tol = 0.011) => Math.abs(a - b) <= tol;
   for (const [id, idx] of [['rp-t', 1], ['rp-w', 2], ['rp-d', 2]]) {
     const sel = document.getElementById(id);
     if (!sel || sel.options.length <= idx) continue;
     sel.selectedIndex = idx; sel.dispatchEvent(new Event('change'));
-    const s = readSum(), a = rowAgg();
+    const s = readSum(), a = rowAgg(), hs = holdsOf();
+    const hmin = hs.length ? dateOf(Math.min(...hs.map((x) => x.hold))) : '\u2014', hmax = hs.length ? dateOf(Math.max(...hs.map((x) => x.hold))) : '\u2014';
     log('reprice', id, 'net-reconciles', close(s.net, a.net), 'secs-reconciles', s.secs === a.secs,
       'delta-reconciles', close(s.delta, s.net - base.net), 'moved-matches', s.moved === a.moved,
-      'moved', s.moved, 'of', document.querySelectorAll('#rows tr.row').length);
+      'moved', s.moved, 'of', document.querySelectorAll('#rows tr.row').length,
+      'secs-clock-reconciles', close(s.secs / 86400, hs.reduce((q, x) => q + x.hold, 0), 0.01),
+      'settle-reconciles', hs.every((x) => x.date === dateOf(x.hold)) && s.settle[0] === hmin && s.settle[1] === hmax);
   }
   const wsel = document.getElementById('rp-w');
   if (wsel) {
