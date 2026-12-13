@@ -843,10 +843,11 @@ nn.textContent = `Rows this plan refuses at the same ${usd2(q.cap)} cap, nearest
 range.oninput = () => { cap.v = Number(range.value); paint(); };
 paint();
 }
+const safeDecode = (s) => { try { return decodeURIComponent(s); } catch { return s; } };
 function route() {
 const sp = new URLSearchParams(location.search);
 const hq = /^#\/q\/(.*)$/.exec(location.hash);
-const term = sp.get('q') ?? (hq ? decodeURIComponent(hq[1]) : null);
+const term = sp.get('q') ?? (hq ? safeDecode(hq[1]) : null);
 const sk = sp.get('sort'), sd = sp.get('dir');
 sk && SORT[sk] && (sort = { key: sk, dir: sd === '-1' || (sd !== '1' && sk !== 'rank' && sk !== 'name') ? -1 : 1 });
 if (term !== null) {
