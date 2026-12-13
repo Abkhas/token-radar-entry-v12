@@ -1,4 +1,4 @@
-// Token Radar v35-c — the odds stage, and the category prior that lives in it.
+// Token Radar v35-c - the odds stage, and the category prior that lives in it.
 //
 // The question this stage answers: for a protocol sitting above the floor with no token field
 // yet, how likely is it that a token gets recorded? Eleven terms, L2 logistic, coefficients
@@ -6,7 +6,7 @@
 //
 // The change in this build is one block: five category dummies. It enters here and nowhere else.
 // The value curve (lib/value.ts) is TVL x node, with no category inside the multiple and no
-// growth or age in it either — those two are priced at this stage instead. That boundary is the
+// growth or age in it either - those two are priced at this stage instead. That boundary is the
 // whole point of the entry, so it is stated on the page and tested here.
 //
 // Everything below is measured on held-out rows: 300 seeded 70/30 splits, the same splits for the
@@ -104,15 +104,15 @@ export const scoreAll = (m: Model, F: number[][]): number[] => F.map((_, i) => s
 
 /** Six equal listing-date blocks over the full snapshot; undated rows sort last. */
 export function walkBlocks(s: Snap): number[] {
-  const idx = s.protocols.map((_, i) => i);
-  idx.sort((a, b) => {
+  const order = s.protocols.map((_, i) => i);
+  order.sort((a, b) => {
     const la = s.protocols[a].listed_at ? Date.parse(s.protocols[a].listed_at!) : Infinity;
     const lb = s.protocols[b].listed_at ? Date.parse(s.protocols[b].listed_at!) : Infinity;
     if (la !== lb) return la - lb;
     return s.protocols[a].slug.localeCompare(s.protocols[b].slug);
   });
   const blk = new Array(s.protocols.length).fill(0);
-  idx.forEach((r, k) => {
+  order.forEach((r, k) => {
     blk[r] = Math.min(5, Math.floor((k * 6) / s.protocols.length));
   });
   return blk;
@@ -123,6 +123,11 @@ export const baseIdx = (k = BASE_TERMS.length): number[] =>
   Array.from({ length: k }, (_, i) => i);
 
 export const fullIdx = (d: Design): number[] => d.F[0].map((_, i) => i);
+
+/** The placebo column sits after the six population terms, one column of hash noise. */
+function placeIdx(d: Design): number {
+  return d.names.length;
+}
 
 /** 5-fold CV on fnv1a(slug) over the grid; the lambda with the lowest held-out Brier ships. */
 export function pickLambda(s: Snap, d: Design): { lambda: number; curve: [number, number][] } {
@@ -147,7 +152,7 @@ export function pickLambda(s: Snap, d: Design): { lambda: number; curve: [number
 }
 
 const shuffle = (a: number[], rnd: () => number): number[] => {
-  const out = [...a];
+  const out = a.slice();
   for (let i = out.length - 1; i > 0; i--) {
     const j = Math.floor(rnd() * (i + 1));
     const t = out[i];
@@ -182,7 +187,7 @@ export interface SplitResult {
 }
 
 /**
- * The experiment the entry turns on: 300 seeded 70/30 splits, four fits per split — the base
+ * The experiment the entry turns on: 300 seeded 70/30 splits, four fits per split - the base
  * design, the design plus the category block, the base plus a placebo column, and the base with
  * one population term removed. Same rows in, same rows out.
  */
@@ -235,22 +240,16 @@ export function compare(s: Snap, d: Design, l2: number, runs = SPLIT_RUNS): Spli
     acc.plc_brier += brier(pL, yTe);
     acc.plc_auc += auc(pL, yTe);
 
-    const dB = brier(pP, yTe) - brier(pB, yTe);
-    deltas.push(dB);
+    deltas.push(brier(pP, yTe) - brier(pB, yTe));
     plcDelta.push(brier(pL, yTe) - brier(pB, yTe));
 
     for (const t of terms) {
-      let idx: number[];
-      if (t === 'cat_prior') {
-        idx = full.filter((i) => !dummies.includes(i));
-      } else {
-        const at = d.names.indexOf(t);
-        idx = full.filter((i) => i !== at);
-      }
+      const idx = t === 'cat_prior'
+        ? full.filter((i) => !dummies.includes(i))
+        : full.filter((i) => i !== d.names.indexOf(t));
       const m = fitModel(d.F, d.y, tr, idx, l2);
       const p = te.map((i) => score(m, d.F, i));
-      const b = brier(p, yTe);
-      termDelta.get(t)!.push(brier(pP, yTe) - b);
+      termDelta.get(t)!.push(brier(pP, yTe) - brier(p, yTe));
       termAuc.get(t)!.push(auc(pP, yTe) - auc(p, yTe));
     }
   }
@@ -289,9 +288,6 @@ export function compare(s: Snap, d: Design, l2: number, runs = SPLIT_RUNS): Spli
     terms: rows,
   };
 }
-
-/** The placebo column sits after the six population terms, one column of hash noise. */
-const placeIdx = (d: Design): number => d.names.length;
 
 export interface EraSplit {
   train_n: number;
@@ -344,12 +340,10 @@ export function catShifts(s: Snap, d: Design, base: Model, prior: Model): CatShi
   });
   d.rows.forEach((p, i) => {
     if (hasToken(p)) return;
-    const b = score(base, d.F, i);
-    const q = score(prior, d.F, i);
     const e = g.get(p.category) ?? { n: 0, b: 0, p: 0 };
     e.n += 1;
-    e.b += b;
-    e.p += q;
+    e.b += score(base, d.F, i);
+    e.p += score(prior, d.F, i);
     g.set(p.category, e);
   });
   // shift is the difference of the two numbers the table prints, not of the unrounded means:

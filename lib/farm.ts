@@ -1,4 +1,4 @@
-// Token Radar v34 — farm arithmetic and the eight-step costed plan.
+// Token Radar v34 - farm arithmetic and the eight-step costed plan.
 //
 // Pro-rata arithmetic at a stated drop share, not a promise of yield. The gas figure is the
 // recorded 11-transaction total for the row's first chain (the cheapest recorded tier where the
@@ -36,9 +36,7 @@ export const gasFor = (chain: string): number => CHAIN_GAS[chain] ?? GAS_FALLBAC
 export function holdDays(p: Proto, s: Snap): number {
   const age = ageDays(p, asOfMs(s));
   if (age === null) return 30;
-  if (age < 180) return 60;
-  if (age < 365) return 45;
-  return 30;
+  return age < 180 ? 60 : age < 365 ? 45 : 30;
 }
 
 /** Carry on a stated plan cap: the same 4.3% T-bill rate over the hold, in dollars. */
@@ -67,8 +65,7 @@ export interface FarmNumbers {
 }
 
 export function farmNumbers(s: Snap, p: Proto, implied: number, drop = DROP_SHARE): FarmNumbers {
-  const chain = p.chains[0] ?? 'Base';
-  return farmFrom(chain, ageDays(p, asOfMs(s)), p.tvl_usd, implied, s.floor_usd, drop);
+  return farmFrom(p.chains[0] ?? 'Base', ageDays(p, asOfMs(s)), p.tvl_usd, implied, s.floor_usd, drop);
 }
 
 /** The same arithmetic as the page runs, from the numbers the row carries. */
@@ -177,13 +174,13 @@ export const fillStep = (tpl: string, p: Proto, f: FarmNumbers): string => {
 export function stepCents(f: FarmNumbers): { gas: number[]; hurdle: number[]; cum: number[]; net: number[]; be: number[] } {
   const days = stepDay(f.hold);
   const gas = stepGasCents(f.gas);
-  let cum = 0;
-  const cumC = gas.map((g) => (cum += g));
+  let run = 0;
+  const cum = gas.map((g) => (run += g));
   const hurdle = days.map((day) => Math.round(centsOf(f.carry) * day / f.hold));
   const grossC = centsOf(f.gross);
-  const net = cumC.map((c, i) => (i >= 6 ? grossC : 0) - c - hurdle[i]);
-  const be = cumC.map((c, i) => (f.exposure > 0 ? Math.round((c + hurdle[i]) / f.exposure * 100) / 10000 : 0));
-  return { gas, hurdle, cum: cumC, net, be };
+  const net = cum.map((c, i) => (i >= 6 ? grossC : 0) - c - hurdle[i]);
+  const be = cum.map((c, i) => (f.exposure > 0 ? Math.round((c + hurdle[i]) / f.exposure * 100) / 10000 : 0));
+  return { gas, hurdle, cum, net, be };
 }
 
 /** The eight steps, each 20-600 characters, with its gas, break-even mark and hands-on minutes. */
@@ -249,21 +246,20 @@ export function fork(f: Partial<FarmNumbers> | null, ticket = TICKET_USD): Fork 
   // Integer cents throughout: the now branch is the banner net by construction, the week is one rounding.
   const nowC = centsOf(R) - centsOf(G) - centsOf(K);
   const weekC = Math.round((centsOf(R) - centsOf(K)) * 7 / H);
-  const waitC = centsOf(N) + weekC;
   const now = dollars(nowC);
-  const wait1 = dollars(waitC);
   const week = dollars(weekC);
   const perHour = Math.round(now / (100 / 60) * 100) / 100;
+  const head = { hold: H, per_hour: perHour };
   if (centsOf(R) === centsOf(K)) {
-    return { state: 'flat', now, wait1: now, delta1: 0, week: 0, cross: null, bleed: null, hold: H, per_hour: perHour, pick: 'now' };
+    return { ...head, state: 'flat', now, wait1: now, delta1: 0, week: 0, cross: null, bleed: null, pick: 'now' };
   }
   if (R < K) {
-    return { state: 'bleeds', now, wait1, delta1: week, week, cross: null, bleed: Math.round(-week * 100) / 100, hold: H, per_hour: perHour, pick: 'now' };
+    return { ...head, state: 'bleeds', now, wait1: dollars(centsOf(N) + weekC), delta1: week, week, cross: null, bleed: Math.round(-week * 100) / 100, pick: 'now' };
   }
   const cross = Math.round(-N * H / (7 * (R - K)) * 100) / 100;
   // k* <= 0: break-even is already behind the row, so the plan exits at the hold. k* > 0: waiting
   // is the branch only when its crossover lands inside the hold; past it, the wait is not a plan.
-  return { state: 'priced', now, wait1, delta1: week, week, cross, bleed: null, hold: H, per_hour: perHour, pick: cross > 0 && cross <= H / 7 ? 'wait' : 'now' };
+  return { ...head, state: 'priced', now, wait1: dollars(centsOf(N) + weekC), delta1: week, week, cross, bleed: null, pick: cross > 0 && cross <= H / 7 ? 'wait' : 'now' };
 }
 
 export function sensitivity(f: FarmNumbers): { drop: number; hold: number; net: number }[] {

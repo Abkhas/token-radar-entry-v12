@@ -1,22 +1,22 @@
-// Token Radar v36 — the held-out apparatus behind the odds stage.
+// Token Radar v36 - the held-out apparatus that measures the odds stage.
 //
-// Every figure here is measured at build time from the sealed snapshot, on
-// rows the fit did not see; none is typed in. Six questions, six answers:
+// Every figure here comes from the sealed snapshot at build time, on rows the
+// fit did not see; none is typed in. Six questions, six answers:
 //
 //   calibration  when the model says 30%, does 30% of those rows carry a token?
 //                Ten equal-count deciles of one seeded 70/30 split, predicted
 //                against realised, with the counts printed; the slope of
 //                logit(real) on logit(pred) and the expected calibration error
-//                summarise the table (a slope above 1 means the predictions are
-//                too flat, an ECE is the count-weighted mean gap).
-//   the band     the middle half of the held-out predictions (P25-P75), and
-//                what it actually covers: the predicted token mass inside it
-//                against the realised token share, as measured percentages.
-//   the value band  the shipped rank range perturbs worth by a fixed 0.18 in
-//                log and the odds by a fixed 0.02; here that construction is
-//                measured against the 87 priced rows (LOO worth x odds) next to
-//                one built from the residual quantiles themselves, calibration
-//                half for the multipliers and the other half for the coverage.
+//                summarise the table (slope above 1: predictions too flat; the
+//                ECE is the count-weighted mean gap).
+//   the band     the middle of the held-out predictions (10th to 90th
+//                percentile) and what it covers: predicted token mass inside
+//                against realised token share, as measured percentages.
+//   the value band  the shipped rank range shifts worth by 0.18 in log and the
+//                odds by 0.02 in probability; here that construction is measured
+//                against the priced rows (LOO worth x odds) beside one built
+//                from the residual quantiles, one half of the rows for the
+//                multipliers and the other half for the coverage.
 //   the sigmas   what the two fixed constants should have been: the spread of
 //                the value log-residual, and the spread of the odds logit across
 //                the refits.
@@ -26,12 +26,12 @@
 //                the spread, the splits won, and a verdict by the same floor
 //                rule the headline table uses.
 //   folds        repeated 5-fold (20 repeats) for a mean +- spread, and a
-//                nested 5-fold that picks lambda inside every outer training
-//                set, against the fixed lambda on the same outer folds.
+//                nested 5-fold that picks lambda inside every outer training set,
+//                against the fixed lambda on the same outer folds.
 //
 // The era cuts are the odds stage's own walk-forward, reported beside the
 // random-split level, never instead of it: several calendar cuts at once,
-// because one cut on its own reads as a trend and the cuts are not monotone.
+// because one cut alone reads as a trend and the cuts are not monotone.
 
 import { auc, brier, lcg, logistic, mean, medianEven, quantile, sd } from './stat.ts';
 import { baseIdx, fitModel, score, L2_GRID, SPLIT_SEED, TRAIN_SHARE, type Design } from './odds.ts';
@@ -50,7 +50,7 @@ const SHIPPED_SIGMA_V = 0.18;
 const SHIPPED_SIGMA_O = 0.02;
 
 const shuffle = (a: number[], rnd: () => number): number[] => {
-  const out = [...a];
+  const out = a.slice();
   for (let i = out.length - 1; i > 0; i--) {
     const j = Math.floor(rnd() * (i + 1));
     const t = out[i];
@@ -153,6 +153,8 @@ export interface Held {
 const fullIdxOf = (d: Design): number[] => d.F[0].map((_, i) => i);
 const clamp01 = (p: number): number => Math.min(0.999, Math.max(0.001, p));
 const logit = (p: number): number => Math.log(clamp01(p) / (1 - clamp01(p)));
+const weightedMean = (v: number[], w: number[]): number =>
+  v.reduce((a, x, i) => a + w[i] * x, 0) / w.reduce((a, b) => a + b, 0);
 
 export function heldOut(d: Design, l2: number, floor: number, runs = HELD_RUNS, priced?: PeerRow[]): Held {
   const n = d.rows.length;
@@ -169,7 +171,7 @@ export function heldOut(d: Design, l2: number, floor: number, runs = HELD_RUNS, 
   const ys = te.map((i) => d.y[i]);
 
   // Deciles: ten equal-count buckets by predicted odds, predicted vs realised,
-  // with the signed gap so over- and under-confidence are both readable.
+  // with the signed gap so over- and under-confidence both read.
   const byP = te.map((_, k) => k).sort((a, b) => ps[a] - ps[b] || a - b);
   const cal: CalBin[] = [];
   for (let b = 0; b < 10; b++) {
@@ -181,40 +183,35 @@ export function heldOut(d: Design, l2: number, floor: number, runs = HELD_RUNS, 
   }
   // Slope of logit(real) on logit(pred): 1 is calibrated, >1 means the spread
   // is too narrow, <1 too wide. ECE is count-weighted |gap| over the deciles.
-  const lx = ps.map((p) => [1, logit(p)]);
-  const cb = logistic(lx, ys, 0, 25);
+  const cb = logistic(ps.map((p) => [1, logit(p)]), ys, 0, 25);
   // The same fit on the decile points, weighted by count (the top decile's real is
   // 1.0, so its logit is the 0.999 clamp; the unclamped fit drops that point instead).
-  const wMean = (v: number[], w: number[]): number => v.reduce((a, x, i) => a + w[i] * x, 0) / w.reduce((a, b) => a + b, 0);
   const cx = cal.map((c) => logit(c.pred));
   const cy = cal.map((c) => logit(c.real));
   const cw = cal.map((c) => c.n);
-  const mx = wMean(cx, cw);
-  const my = wMean(cy, cw);
+  const mx = weightedMean(cx, cw);
+  const my = weightedMean(cy, cw);
   const slopeDec = cx.reduce((a, x, i) => a + cw[i] * (x - mx) * (cy[i] - my), 0) /
     cx.reduce((a, x, i) => a + cw[i] * (x - mx) ** 2, 0);
-  const ew = [] as { n: number; pred: number; real: number }[];
+  const ew: { n: number; pred: number; real: number }[] = [];
   for (let b = 0; b < 10; b++) {
     const part = te.map((_, k) => k).filter((k) => (b === 0 ? ps[k] <= (b + 1) / 10 : ps[k] > b / 10 && ps[k] <= (b + 1) / 10));
     if (!part.length) continue;
-    ew.push({
-      n: part.length,
-      pred: mean(part.map((k) => ps[k])),
-      real: mean(part.map((k) => ys[k])),
-    });
+    ew.push({ n: part.length, pred: mean(part.map((k) => ps[k])), real: mean(part.map((k) => ys[k])) });
   }
+  const gapSum = (bins: { n: number; pred: number; real: number }[]): number =>
+    r4(bins.reduce((s, c) => s + c.n * Math.abs(c.real - c.pred), 0) / Math.max(te.length, 1));
   const calib: Cal = {
     slope: r4(cb[1]),
     intercept: r4(cb[0]),
     slope_decile: r4(slopeDec),
-    ece: r4(ew.reduce((s, c) => s + c.n * Math.abs(c.real - c.pred), 0) / Math.max(te.length, 1)),
-    ece_decile: r4(cal.reduce((s, c) => s + c.n * Math.abs(c.real - c.pred), 0) / Math.max(te.length, 1)),
+    ece: gapSum(ew),
+    ece_decile: gapSum(cal),
   };
 
-  // The middle 80% of the predictions, and what it actually covers.
-  const sortedP = [...ps].sort((a, b) => a - b);
+  // The middle of the predictions (10th to 90th percentile), and what it covers.
+  const sortedP = ps.slice().sort((a, b) => a - b);
   const q = (t: number): number => sortedP[Math.min(sortedP.length - 1, Math.floor(t * (sortedP.length - 1)))];
-  // The 80% interval is the 10th and 90th percentiles, so the names say which one it is.
   const lo = q(0.10);
   const hi = q(0.90);
   const inside = te.map((_, k) => k).filter((k) => ps[k] >= lo && ps[k] <= hi);
@@ -317,9 +314,7 @@ export function heldOut(d: Design, l2: number, floor: number, runs = HELD_RUNS, 
     cover: { p50: shipped(pr, Z50), p80: shipped(pr, Z80) },
     coverHalf: { p50: shipped(meaHalf, Z50), p80: shipped(meaHalf, Z80) },
     half: { p50: measured(meaHalf, mult.lo50, mult.hi50), p80: measured(meaHalf, mult.lo80, mult.hi80) },
-    mult: {
-      lo50: r4(mult.lo50), hi50: r4(mult.hi50), lo80: r4(mult.lo80), hi80: r4(mult.hi80),
-    },
+    mult: { lo50: r4(mult.lo50), hi50: r4(mult.hi50), lo80: r4(mult.lo80), hi80: r4(mult.hi80) },
   };
 
   // Repeated 5-fold: 20 shuffles, one mean Brier each, then mean +- spread.
@@ -400,11 +395,8 @@ export function heldOut(d: Design, l2: number, floor: number, runs = HELD_RUNS, 
   // page can print the block and the leaves as reconciled rather than contradictory.
   const catLeaves = loo.filter((t) => t.term.startsWith('cat:'));
   const catBlock = loo.find((t) => t.term === 'cat_block')!;
-  const cat = {
-    block: catBlock.d_brier,
-    leaves: Number(catLeaves.reduce((a, t) => a + t.d_brier, 0).toFixed(6)),
-    gap: Number((catBlock.d_brier - catLeaves.reduce((a, t) => a + t.d_brier, 0)).toFixed(6)),
-  };
+  const leafRaw = catLeaves.reduce((a, t) => a + t.d_brier, 0);
+  const cat = { block: catBlock.d_brier, leaves: Number(leafRaw.toFixed(6)), gap: Number((catBlock.d_brier - leafRaw).toFixed(6)) };
 
   return { runs, train: cut, test: n - cut, cal, calib, band, sig, loo, cat, folds, era };
 }

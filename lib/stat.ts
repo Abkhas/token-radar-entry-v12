@@ -1,46 +1,45 @@
-// Token Radar v34 — numerical core. Pure functions, no I/O.
+// Token Radar v34 - numerical core: pure math, no I/O.
 
-/** FNV-1a 32-bit over UTF-16 code units, masked to a positive int. */
+/** 32-bit FNV-1a over UTF-16 code units, kept positive. */
 export function fnv1a(s: string): number {
   let h = 0x811c9dc5;
   for (let i = 0; i < s.length; i++) {
-    h ^= s.charCodeAt(i);
-    h = Math.imul(h, 0x01000193) >>> 0;
+    h = Math.imul(h ^ s.charCodeAt(i), 0x01000193) >>> 0;
   }
   return h >>> 0;
 }
 
 export type Mat = number[][];
 
-export const sig = (z: number): number =>
-  z >= 0 ? 1 / (1 + Math.exp(-z)) : Math.exp(z) / (1 + Math.exp(z));
+export const sig = (z: number): number => {
+  const e = Math.exp(-Math.abs(z));
+  return z >= 0 ? 1 / (1 + e) : e / (1 + e);
+};
 
 /** Gaussian elimination with partial pivoting. */
 export function solve(A: Mat, b: number[]): number[] {
   const n = b.length;
-  const M: Mat = A.map((row, i) => [...row, b[i]]);
-  for (let c = 0; c < n; c++) {
+  const M: Mat = A.map((row, i) => row.concat(b[i]));
+  let c = 0;
+  while (c < n) {
     let piv = c;
-    for (let r = c + 1; r < n; r++) if (Math.abs(M[r][c]) > Math.abs(M[piv][c])) piv = r;
-    if (piv !== c) { const t = M[c]; M[c] = M[piv]; M[piv] = t; }
+    for (let r = c + 1; r < n; r++) piv = Math.abs(M[r][c]) > Math.abs(M[piv][c]) ? r : piv;
+    if (piv !== c) [M[c], M[piv]] = [M[piv], M[c]];
     const d = M[c][c];
-    if (Math.abs(d) < 1e-14) continue;
-    for (let k = c; k <= n; k++) M[c][k] /= d;
-    for (let r = 0; r < n; r++) {
-      if (r === c) continue;
-      const f = M[r][c];
-      if (!f) continue;
-      for (let k = c; k <= n; k++) M[r][k] -= f * M[c][k];
+    if (Math.abs(d) >= 1e-14) {
+      for (let k = c; k <= n; k++) M[c][k] = M[c][k] / d;
+      for (let r = 0; r < n; r++) {
+        const f = r === c ? 0 : M[r][c];
+        if (f) for (let k = c; k <= n; k++) M[r][k] -= f * M[c][k];
+      }
     }
+    c++;
   }
   return M.map((row) => row[n]);
 }
 
-export const dot = (beta: number[], x: number[]): number => {
-  let z = 0;
-  for (let j = 0; j < beta.length; j++) z += beta[j] * x[j];
-  return z;
-};
+export const dot = (beta: number[], x: number[]): number =>
+  beta.reduce((z, b, j) => z + b * x[j], 0);
 
 /** L2 ridge OLS; column 0 (intercept) unpenalised. */
 export function ols(X: Mat, y: number[], ridge: number): number[] {

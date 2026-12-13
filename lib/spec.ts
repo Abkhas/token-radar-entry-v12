@@ -1,4 +1,4 @@
-// Token Radar v34 — snapshot types, age helpers and the 58-column odds design family.
+// Token Radar v34 - snapshot types, age helpers and the 58-column odds design family.
 
 import { medianEven } from './stat.ts';
 
@@ -54,6 +54,7 @@ export function buildOdds(s: Snap): OddsDesign {
   const ageImp = age.map((a) => (a === null ? AGE_UNKNOWN : a));
   const y = P.map((p) => (p.symbol !== null ? 1 : 0));
 
+  // Quantile cut points on the sorted values: index floor((n-1) q).
   const cuts = (vals: number[], qs: number[]): number[] => {
     const sorted = [...vals].sort((a, b) => a - b);
     return qs.map((q) => sorted[Math.floor((sorted.length - 1) * q)]);
@@ -76,16 +77,16 @@ export function buildOdds(s: Snap): OddsDesign {
   const byCat = new Map<string, number[]>();
   const byCatAge = new Map<string, number[]>();
   const byCatChg = new Map<string, number[]>();
+  const push = (m: Map<string, number[]>, k: string, v: number): void => {
+    const arr = m.get(k);
+    if (arr === undefined) m.set(k, [v]);
+    else arr.push(v);
+  };
   P.forEach((p, i) => {
-    for (const c of p.chains) {
-      const arr = byChain.get(c) ?? [];
-      arr.push(lnT[i]);
-      byChain.set(c, arr);
-    }
-    (byCat.get(p.category) ?? byCat.set(p.category, []).get(p.category)!).push(lnT[i]);
-    (byCatAge.get(p.category) ?? byCatAge.set(p.category, []).get(p.category)!).push(ageImp[i]);
-    if (p.change_7d !== null)
-      (byCatChg.get(p.category) ?? byCatChg.set(p.category, []).get(p.category)!).push(p.change_7d);
+    for (const c of p.chains) push(byChain, c, lnT[i]);
+    push(byCat, p.category, lnT[i]);
+    push(byCatAge, p.category, ageImp[i]);
+    if (p.change_7d !== null) push(byCatChg, p.category, p.change_7d);
   });
 
   const catCount = new Map<string, number>();

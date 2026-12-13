@@ -1,4 +1,4 @@
-// Token Radar v35-c — admission, ranking, bootstrap bands and the ledger.
+// Token Radar v35-c - admission, ranking, bootstrap bands and the ledger.
 //
 // Admission is a rule, not a mood. Every protocol in the snapshot is classified before it is scored:
 //
@@ -83,11 +83,10 @@ export function admit(s: Snap): Admission {
   }
   let offList = 0;
   for (const p of s.protocols) {
-    if (watch.has(p.slug) || hasToken(p)) continue;
-    if (p.tvl_usd >= s.floor_usd && !setAsideReason(p)) {
-      chosen.push({ p, badge: 'OFF-LIST' });
-      offList++;
-    }
+    const skip = watch.has(p.slug) || hasToken(p) || p.tvl_usd < s.floor_usd || setAsideReason(p);
+    if (skip) continue;
+    chosen.push({ p, badge: 'OFF-LIST' });
+    offList++;
   }
   const early = s.protocols
     .filter((p) => !watch.has(p.slug) && !hasToken(p) && p.tvl_usd < s.floor_usd && !setAsideReason(p))
@@ -117,6 +116,7 @@ export function rankBands(
   sigmaO = 0.02,
 ): Map<string, [number, number]> {
   const random = lcg(20261114);
+  // Box-Muller on two draws of the seeded stream, in this order: u first, then v.
   const gauss = (): number => {
     const u = Math.max(random(), 1e-12), v = random();
     return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
@@ -133,7 +133,9 @@ export function rankBands(
   const bands = new Map<string, [number, number]>();
   for (const [slug, list] of samples) {
     list.sort((a, b) => a - b);
-    bands.set(slug, [list[Math.floor(list.length * 0.1)] ?? 1, list[Math.floor(list.length * 0.9) - 1] ?? list.length]);
+    const lo = list[Math.floor(list.length * 0.1)] ?? 1;
+    const hi = list[Math.floor(list.length * 0.9) - 1] ?? list.length;
+    bands.set(slug, [lo, hi]);
   }
   return bands;
 }
