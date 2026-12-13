@@ -5,6 +5,29 @@ four audits and records what it found. Tools: `tools/playtest.sh` (rendered
 behavior at 320-1440 px and the detail/filtered routes), the exact-math audit
 (re-derives the board from the snapshot), and the contrast probe.
 
+## Round 45-3
+- Final build: `token radar v45`, 758 protocols, 40 watched, 198 ranked; dossier
+  text 65,492 B of 65,536 (cut inside app.js, index.html left out), hash-matched.
+- Shots: the three 1440 screenshots re-taken and identical in `screenshots/` and
+  `out/screenshots/` (194,262/125,826/254,853 B); the cover shot was viewed: the
+  whole loop in one 1440x1000 frame, 12 board rows, 6/6 claims true.
+- Checks: `tools/endproof-check.sh` ok, playtest clean at 390/768/1440 and both
+  routes, the board audit ROUND CLEAN.
+
+## Round 45-2
+- The claims line is asserted at load on every page, not only in the shot: six
+  lines, each from the page's own digits (headline, giants, never farm, ghost,
+  bracket = wait delta, farm tier); the playtest logs `claims ... true 6 false 0`.
+- The cover frame holds the whole loop: the never-ranked and never-farm strips
+  are back in the shot, the board shows 12 farm rows, and the KPI row (Brier,
+  top-40 overlap, AUC) is giant and light above the board.
+
+## Round 45-1
+- The end proof now ends with the deadline from data.js (`Mon 17:00`, Monday
+  2026-12-14 in +07:00), and `tools/endproof-check.sh` asserts that, the
+   Brier/AUC against data.js, 12-14 board rows and every claim true.
+- Fixed a load-order error: the claims line runs after planFor/forkOf exist.
+
 ## Round 44-3
 - Final build: `token radar v44`, 758 protocols, 40 watched, 198 ranked; dossier
   text 65,111 B of 65,536 (cut inside app.js, index.html left out).
