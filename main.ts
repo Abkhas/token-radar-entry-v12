@@ -421,7 +421,7 @@ for (const l of cutLines) process.stdout.write(`token radar: ${l}` + String.from
 const sizeOf = (p: string): number => statSync(p).size;
 const mm = (n: number): string => `${(n / 1e6).toFixed(2)}M`;
 process.stdout.write(
-  `token radar v41: ${s.protocols.length} protocols, ${s.watchlist.length} watched, ${rows.length} ranked ` +
+  `token radar v43: ${s.protocols.length} protocols, ${s.watchlist.length} watched, ${rows.length} ranked ` +
     `(${adm.live} live, ${adm.setAside} set aside, ${listedOnBoard} ranked rows already listed) — ` +
     `${tiers.farm ?? 0} farm, ${tiers.marginal ?? 0} marginal, ${tiers.skip ?? 0} skip, ${strict} strict\n` +
   `token radar: cap curve a=${fit.a} b=${fit.b} n=${fit.n} two-fold ${fit.two_fold_rmse} walk_miss x${fit.walk_miss} ` +

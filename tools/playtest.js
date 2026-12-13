@@ -246,6 +246,10 @@
     'bracket-eq-wait-delta', tierWeek === Math.round(farmRows.reduce((a, r) => a + Math.round(forkOf(r).delta1 * 100), 0)));
   log('proof-implied', JSON.stringify(cellB('Σ implied')), 'sum', usd(impSum), 'equal', cellB('Σ implied') === usd(impSum));
   log('proof-ghost', JSON.stringify(cellB('ghost rebuild')), 'sum', usd(gDelta), 'equal', cellB('ghost rebuild').startsWith(usd(gDelta)));
+  const stripT = document.querySelector('#strip-rival')?.textContent ?? '';
+  const mClosed = /closed against the shipped Δ (\$.+?) \(residual (\$.+?), to the dollar\)/.exec(stripT);
+  log('strip-ghost-closed', JSON.stringify(mClosed?.[0] ?? ''), 'shipped', usd(D.fork.ghost.delta), 'sum', usd(gDelta),
+    'equal', !!mClosed && mClosed[1] === usd(D.fork.ghost.delta) && mClosed[2] === usd(gDelta - D.fork.ghost.delta));
   log('proof-picks', JSON.stringify(cellB('fork picks')), 'computed', `${nNow} now / ${nWait} wait / 0 unpriced`, 'farm', `${fNow} now / ${fWait} wait`,
     'equal', cellB('fork picks') === `${nNow} now / ${nWait} wait / 0 unpriced`);
 
