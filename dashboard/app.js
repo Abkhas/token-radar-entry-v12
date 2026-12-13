@@ -10,7 +10,7 @@ return n;
 const C = {
 slug: 0, name: 1, cat: 2, chain: 3, tvl: 4, chg: 5, age: 6, badge: 7, worth: 8, odds: 9,
 imp: 10, p10: 11, p90: 12, mcap: 13, ln: 14, contrib: 15, base: 16, z: 17, rank: 18, farm: 19,
-chains: 20, b25: 21, b75: 22, b10: 23, b90: 24,
+chains: 20, b25: 21, b75: 22, b10: 23, b90: 24, cn: 25,
 };
 const R = D.rows;
 // ?shot=cover stages the page so one 1440 frame holds the whole loop.
@@ -48,19 +48,19 @@ const cls = (n) => (n < 0 ? 'neg' : 'pos');
 const worth = (lnTvl, cat) => Math.exp(P.a + P.b * lnTvl + (OFF.get(cat) || 0));
 const sig = (z) => 1 / (1 + Math.exp(-z));
 // The rival ghost: the base stage (six population terms, no category block) rebuilt from the
-// shipped digits. The chain count is the first three chains, the only slice data.js carries.
+// shipped digits. The distinct chain count is the row's last field, so every feature is exact.
 const ghostOf = (r) => {
 const feat = [
 r[C.ln],
 Math.log((r[C.age] === null ? 365 : r[C.age]) + 1),
 r[C.age] === null ? 1 : 0,
 (r[C.chg] ?? 0) / 100,
-Math.log(new Set((r[C.chains] || []).map((x) => x[0])).size + 1),
+Math.log(r[C.cn] + 1),
 r[C.badge] === 0 ? 1 : 0,
 ];
 return sig(O.base_intercept + feat.reduce((a, x, k) => a + x * O.base_coef[k], 0));
 };
-const ghostImp = (r) => Math.round(worth(r[C.ln], r[C.cat]) * Number(ghostOf(r).toFixed(6)));
+const ghostImp = (r) => Math.round(Math.round(worth(r[C.ln], r[C.cat])) * Number(ghostOf(r).toFixed(6)));
 const zOf = (r) => r[C.contrib].reduce((a, b) => a + b, O.intercept);
 const oddsOf = (r) => sig(zOf(r));
 const baseOdds = (r) => r[C.base];
@@ -138,7 +138,7 @@ return `#${r[C.rank]} ${r[C.name]} ${usd(r[C.imp])} vs ${usd(gi)} · Δ ${usd(ru
 });
 const runAll = R.reduce((a, r) => a + r[C.imp] - ghostImp(r), 0);
 $('strip-rival').append(el('i', '', 'rival ghost · ' + gh.stage),
-` the base stage (six population terms, no category block) re-priced here from the shipped digits: `,
+` the base stage (six population terms, no category block) re-priced here from the shipped digits, chain count included: `,
 el('b', '', `${gh.match} of ${R.length} match the shipped base to 1e-6`),
 ` · max residual ${gh.max} · running Δ ${usd(runAll)} over all ${R.length} rows, ours minus ghost, closed against the shipped Δ ${usd(gh.delta)} (residual ${usd(runAll - gh.delta)}, to the dollar). `,
 el('span', 'dim', series.join(' · ') + ' · '),

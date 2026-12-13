@@ -5,6 +5,29 @@ four audits and records what it found. Tools: `tools/playtest.sh` (rendered
 behavior at 320-1440 px and the detail/filtered routes), the exact-math audit
 (re-derives the board from the snapshot), and the contrast probe.
 
+## Round 44-3
+- Final build: `token radar v44`, 758 protocols, 40 watched, 198 ranked; dossier
+  text 65,111 B of 65,536 (cut inside app.js, index.html left out).
+- Shots: the three 1440 screenshots re-taken from the v44 build and identical in
+  `screenshots/` and `out/screenshots/` (174,920/125,803/255,841 B); the board
+  shot reproduces byte for byte after the last rebuild.
+- Checks: playtest clean at 390/768/1440 and both routes, the board audit
+  ROUND CLEAN, `tools/endproof-check.sh` ok.
+
+## Round 44-2
+- End proof: `tools/endproof-check.sh` now requires the proof line and the strip
+  to print 198/198 rows and a $0 residual, both naming the shipped Δ from
+  data.js: `PT endproof-shipped $19.4M rows 198/198 proof $19.4M/$0/198/198
+  strip $19.4M/$0/198/198`.
+- Version: data `v: 44` and the build line say v44.
+
+## Round 44-1
+- The ghost was open on one digit: the page only saw the first three chains, so
+  46 rows missed the shipped base. The row now carries its distinct chain count
+  (field 25), and the rebuild matches all 198 rows (max residual under 1e-6).
+- The running Δ now closes at $0: `strip-ghost-exact` reports 198 of 198 with the
+  shipped Δ reproduced exactly, and the playtest checks the residual is $0.
+
 ## Round 41-3
 - Bundle: the entry's own session was not the one that wrote the dashboard, so
   the bundle names the radar sessions (this one plus the v35-c build rounds):
