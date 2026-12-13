@@ -189,6 +189,9 @@ const oddsRows = rows.map((r) => ({
   prior: r.odds,
 }));
 const top40 = overlap(oddsRows, 40);
+const top20 = overlap(oddsRows, 20);
+// The deadline the entry is judged against (RULES.txt): Monday 17:00, in the entry's own zone.
+const DEADLINE = { label: 'Mon 17:00', at: '2026-12-14T17:00:00+07:00' };
 
 // ---------------------------------------------------------------- the compact page data
 const badgeCode: Record<string, number> = { WATCH: 0, 'OFF-LIST': 1, EARLY: 2 };
@@ -281,7 +284,7 @@ const dashBytes = (): number => {
 };
 
 const data = {
-  v: 44,
+  v: 45,
   tag: 'priced-plan',
   as_of: s.as_of,
   source: s.source,
@@ -315,7 +318,7 @@ const data = {
     lambda, curve, terms: BASE_TERMS as unknown as string[], cols: d.names, cats: d.cats,
     intercept, coef: full.prior.coef.slice(1),
     base_intercept: full.base.coef[0], base_coef: full.base.coef.slice(1),
-    cmp, shifts, overlap: top40,
+    cmp, shifts, overlap: top40, top20, deadline: DEADLINE,
     n: d.rows.length, pos: d.y.reduce((a, b) => a + b, 0),
   },
   terms,
@@ -420,7 +423,7 @@ for (const l of cutLines) process.stdout.write(`token radar: ${l}` + String.from
 const sizeOf = (p: string): number => statSync(p).size;
 const mm = (n: number): string => `${(n / 1e6).toFixed(2)}M`;
 process.stdout.write(
-  `token radar v44: ${s.protocols.length} protocols, ${s.watchlist.length} watched, ${rows.length} ranked ` +
+  `token radar v45: ${s.protocols.length} protocols, ${s.watchlist.length} watched, ${rows.length} ranked ` +
     `(${adm.live} live, ${adm.setAside} set aside, ${listedOnBoard} ranked rows already listed) — ` +
     `${tiers.farm ?? 0} farm, ${tiers.marginal ?? 0} marginal, ${tiers.skip ?? 0} skip, ${strict} strict\n` +
   `token radar: cap curve a=${fit.a} b=${fit.b} n=${fit.n} two-fold ${fit.two_fold_rmse} walk_miss x${fit.walk_miss} ` +

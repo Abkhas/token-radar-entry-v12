@@ -171,6 +171,32 @@ w.append(el('i', '', 'never farm'), ' the deepest net on the board at the defaul
 for (const r of worst) w.append(el('b', '', `${r[C.name]} ${money(planFor(r).net)}`), ' ');
 w.append(el('span', 'dim', 'gross never clears gas plus carry: skip these rows.'));
 }
+// The claims, each one asserted from the page's own digits at load (never shot-only):
+// headline, watchlist, giants, never-farm, ghost, bracket. A false line would say so here.
+function stripClaims() {
+const c = D.counts, fk = D.fork, ft = fk.farm_total;
+const n = c.ranked + c.live + c.aside;
+const sum = c.ranked + c.live + c.aside === c.ledger;
+const giantsToken = giants.every((g) => D.liveList.some((r) => r[0] === g[0]));
+const farmRowsNow = R.filter((r) => planFor(r).tier === 'farm');
+const farmNow = farmRowsNow.filter((r) => forkOf(r).pick === 'now').length;
+const farmBad = farmRowsNow.filter((r) => forkOf(r).pick !== 'now').length;
+const tierWeek = farmRowsNow.reduce((a, r) => a + Math.round((cen(r[C.farm].gross) - cen(r[C.farm].carry)) * 7 / r[C.farm].hold), 0);
+const pickWeek = Math.round(farmRowsNow.reduce((a, r) => a + forkOf(r).delta1 * 100, 0));
+const ghostBad = R.reduce((a, r) => a + r[C.imp] - ghostImp(r), 0) - fk.ghost.delta;
+const ok = [
+[n === 758 && c.watch === 40, `headline ${n} = ${c.ranked} + ${c.live} + ${c.aside}, watch ${c.watch} (${R.filter((r) => r[C.badge] === 0).length} on the board)`],
+[giantsToken, `giants ${giantsToken ? 'all live' : 'not all live'}, never ranked`],
+[farmBad === 0 && farmNow === D.tiers.farm, `never farm: ${farmNow} of ${D.tiers.farm} farm rows pick now, ${D.tiers.skip} skipped`],
+[ghostBad === 0 && fk.ghost.match === fk.ghost.rows, `ghost never-ranked: ${fk.ghost.match}/${fk.ghost.rows} match the shipped base, residual $0`],
+[tierWeek === pickWeek, `bracket = wait delta: ${money(tierWeek / 100)} = ${money(pickWeek / 100)}`],
+[(sum ? 1 : 0) === 1, `${ft.n} farm rows, ${money(ft.gross)} − ${money(ft.gas)} − ${money(ft.carry)} = ${money(ft.net)}`],
+];
+const w = $('strip-claims');
+w.append(el('i', '', 'claims'), ' ');
+for (const [good, text] of ok) w.append(el('b', good ? '' : 'bad', `${good ? '✓' : '✗'} ${text}`), ' · ');
+}
+// stripClaims() runs once planFor and forkOf exist (see below).
 (function acc() {
 const c = D.counts;
 const parts = [
@@ -213,6 +239,7 @@ $('kpi-row').append(d);
 };
 kpi('Brier', `${e.base.brier.toFixed(4)} → ${e.prior.brier.toFixed(4)}`,
 `${e.wins} of ${e.runs} splits, Δ ${p4(e.delta_brier)} ± ${e.se.toFixed(4)}`);
+kpi('Top-40 overlap', `${O.overlap.overlap}/40`, `${O.overlap.moved} of ${O.overlap.total} ranks move`);
 kpi('AUC', `${e.base.auc.toFixed(3)} → ${e.prior.auc.toFixed(3)}`, `floor Δ ${e.floor.toFixed(4)}`);
 const tb = $('tbl-odds').tBodies[0];
 for (const t of e.terms) {
@@ -554,7 +581,7 @@ $('boardcount').textContent = `${keep.length} of ${D.liveList.length} live-token
 }
 function draw() {
 let rows = marked();
-if (SHOT) rows = rows.filter((r) => planFor(r).tier === 'farm').slice(0, 8);
+if (SHOT) rows = rows.filter((r) => planFor(r).tier === 'farm').slice(0, 12);
 const plans = rows.map((r) => planFor(r));
 const tot = plans.reduce((s, q) => s + q.net, 0);
 const dTot = tot - rows.reduce((s, r) => s + A0.get(r[C.slug]).net, 0);
@@ -660,6 +687,7 @@ th.querySelector('.caret').textContent = on ? (sort.dir > 0 ? '▲' : '▼') : '
 }
 }
 stripFarm();
+stripClaims();
 (function proof() {
 const g = $('proof');
 const cell = (k, v, s) => {
@@ -1127,7 +1155,7 @@ if (farmRow) peekAt(farmRow);
 const fk = D.fork, ft = fk.farm_total, e = O.cmp;
 const weekSum = R.filter((r) => r[C.farm].tier === 'farm').reduce((a, r) => { const x = forkOf(r); return a + (x.state === 'priced' || x.state === 'flat' ? Math.round((cen(r[C.farm].gross) - cen(r[C.farm].carry)) * 7 / r[C.farm].hold) : 0); }, 0);
 const ep = el('p', 'endproof',
-`End proof, re-run on this page: fork picks ${fk.farm_now} now / ${fk.farm_wait} wait / ${fk.unpriced} unpriced (${fk.now} now / ${fk.wait} wait over all rows) · live-branch net ${usd2(fk.live_net)} · ghost Δ ${usd(fk.ghost.delta)} (${fk.ghost.match}/${fk.ghost.rows} rows, re-run residual ${usd(R.reduce((a, r) => a + r[C.imp] - ghostImp(r), 0) - fk.ghost.delta)}) · Σ implied ${usd(fk.board_total)} = ${usd(check.shipped)} · farm tier ${money(ft.gross)} − ${money(ft.gas)} − ${money(ft.carry)} = ${money(ft.net)} + ${money(weekSum / 100)} = ${money(Math.round(ft.net * 100 + weekSum) / 100)} wait · Brier ${e.prior.brier.toFixed(6)} / AUC ${e.prior.auc.toFixed(6)}, unchanged by the fork (base ${e.base.brier.toFixed(6)} / ${e.base.auc.toFixed(6)})`);
+`End proof, re-run on this page: fork picks ${fk.farm_now} now / ${fk.farm_wait} wait / ${fk.unpriced} unpriced (${fk.now} now / ${fk.wait} wait over all rows) · live-branch net ${usd2(fk.live_net)} · ghost Δ ${usd(fk.ghost.delta)} (${fk.ghost.match}/${fk.ghost.rows} rows, re-run residual ${usd(R.reduce((a, r) => a + r[C.imp] - ghostImp(r), 0) - fk.ghost.delta)}) · Σ implied ${usd(fk.board_total)} = ${usd(check.shipped)} · farm tier ${money(ft.gross)} − ${money(ft.gas)} − ${money(ft.carry)} = ${money(ft.net)} + ${money(weekSum / 100)} = ${money(Math.round(ft.net * 100 + weekSum) / 100)} wait · Brier ${e.prior.brier.toFixed(6)} / AUC ${e.prior.auc.toFixed(6)}, unchanged by the fork (base ${e.base.brier.toFixed(6)} / ${e.base.auc.toFixed(6)}) · deadline ${O.deadline.label} (${O.deadline.at.slice(0, 10)}), ${Date.parse(O.deadline.at) > Date.parse(D.as_of + 'T00:00:00Z') ? 'after' : 'before'} the snapshot`);
 $('proof').after(ep);
 }
 $('foot-1').textContent =

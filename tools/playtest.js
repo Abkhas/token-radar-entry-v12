@@ -255,6 +255,11 @@
     'equal', !!mExact && mExact[1] === String(D.fork.ghost.rows) && mExact[2] === String(D.fork.ghost.rows) && mClosed?.[2] === '$0');
   log('proof-picks', JSON.stringify(cellB('fork picks')), 'computed', `${nNow} now / ${nWait} wait / 0 unpriced`, 'farm', `${fNow} now / ${fWait} wait`,
     'equal', cellB('fork picks') === `${nNow} now / ${nWait} wait / 0 unpriced`);
+  // The claims line: every claim is asserted from the page's own digits at load.
+  const claimsT = document.querySelector('#strip-claims')?.textContent ?? '';
+  const nGood = (claimsT.match(/✓/g) ?? []).length, nBad = (claimsT.match(/✗/g) ?? []).length;
+  log('claims', JSON.stringify(claimsT.slice(0, 160)), 'true', nGood, 'false', nBad,
+    'equal', nGood === 6 && nBad === 0 && claimsT.includes(`never farm: ${D.tiers.farm} of ${D.tiers.farm}`));
 
   log('errors', JSON.stringify(errs));
 })();
