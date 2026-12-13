@@ -349,6 +349,10 @@ else cross = Math.round(-f.net * f.hold / (7 * (f.gross - f.carry)) * 100) / 100
 const pick = state === 'priced' && cross > 0 && cross <= f.hold / 7 ? 'wait' : 'now';
 return { state, now, wait1, week, delta1, cross, bleed, hold: f.hold, perHour, pick };
 };
+// The bracket: both branches printed as the paid formula, in the row's own cents.
+// now = [gross − gas] − carry; wait = net + [7/hold × (gross − carry)].
+const fxNow = (f, x) => `now = [${cents(f.gross)} − ${cents(f.gas)}] − ${cents(f.carry)} = ${money(x.now)}`;
+const fxWait = (f, x) => `wait = ${money(f.net)} + [7/${f.hold} × (${cents(f.gross)} − ${cents(f.carry)})] = ${money(f.net)} + [${money(x.week)}] = ${money(x.wait1)}`;
 // The branch the fork keeps is the only one left in the DOM after a pick, per row.
 const PICK = new Map();
 function forkCard(r, side, x, box) {
@@ -359,16 +363,18 @@ const head = el('div', 'fhead');
 head.append(el('span', 'fname', side === 'now' ? 'farm now' : 'wait 1 week'),
 el('b', cls(side === 'now' ? x.now : x.wait1), money(side === 'now' ? x.now : x.wait1)));
 card.append(head);
-card.append(el('div', 'fline', side === 'now'
-? `${cents(f.gross)} gross − ${cents(f.gas)} gas − ${cents(f.carry)} carry`
-: `${money(x.delta1)} vs now · ${ph(x.wait1 / HOURS)}`));
+const fx = el('div', 'fx', side === 'now' ? fxNow(f, x) : fxWait(f, x));
+fx.dataset.fx = side;
+card.append(fx);
 card.append(el('div', 'fline', side === 'now'
 ? `${ph(x.perHour)} · exits at hold ${x.hold}d`
-: x.state === 'bleeds' ? `wait bleeds ${cents(x.bleed)} a week: carry outruns gross`
+: `${money(x.delta1)} vs now · ${ph(x.wait1 / HOURS)}`));
+if (side === 'wait') card.append(el('div', 'fline',
+x.state === 'bleeds' ? `wait bleeds ${cents(x.bleed)} a week: carry outruns gross`
 : x.state === 'flat' ? 'flat: gross equals carry, waiting adds nothing'
-: `k* ${x.cross} weeks · ${x.cross <= 0 ? 'already past break-even, so waiting loses'
-: x.pick === 'wait' ? `pays for ${x.cross} weeks, inside the ${x.hold}d hold`
-: `pays for ${x.cross} weeks, beyond the ${x.hold}d hold`}`));
+: `k* ${sgn(x.cross)} weeks · ${x.cross <= 0 ? 'break-even behind: now already pays, so take it'
+: x.pick === 'wait' ? `pays for ${sgn(x.cross)} weeks, inside the ${x.hold}d hold`
+: `pays for ${sgn(x.cross)} weeks, beyond the ${x.hold}d hold`}`));
 const kept = PICK.get(r[C.slug]) === side;
 const btn = el('button', 'xbtn' + (kept ? ' on' : ''), kept ? 'kept' : 'keep this branch');
 btn.disabled = kept;
@@ -837,7 +843,7 @@ const fbox = el('div', 'fbox');
 renderFork(fbox, r);
 fkp.append(fbox);
 fkp.append(el('p', 'note',
-`One function prices both branches from the shipped digits (gross ${cents(r[C.farm].gross)}, gas ${cents(r[C.farm].gas)}, carry ${cents(r[C.farm].carry)}, hold ${r[C.farm].hold}d, net ${money(r[C.farm].net)}): farm now exits at the hold; waiting one more week earns a week of gross and pays a week of carry. k* is the wait's break-even in weeks; a wait that only pays past the hold is not a plan. Picking a branch removes the other card from the DOM, not just from view.`));
+`One function prices both branches from the shipped digits (gross ${cents(r[C.farm].gross)}, gas ${cents(r[C.farm].gas)}, carry ${cents(r[C.farm].carry)}, hold ${r[C.farm].hold}d, net ${money(r[C.farm].net)}): farm now exits at the hold; waiting one more week earns a week of gross and pays a week of carry. Each card prints its bracket in cents: now = [gross − gas] − carry, wait = net + [7/hold × (gross − carry)], so the bracket is the week the wait pays and the total is that bracket added once. k* is the wait's break-even in weeks; a wait that only pays past the hold is not a plan. Picking a branch removes the other card from the DOM, not just from view.`));
 viewD.append(fkp);
 const a1 = el('div', 'panel');
 a1.append(el('h3', '', 'The arithmetic'));

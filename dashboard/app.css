@@ -1113,6 +1113,13 @@ color:var(--amber)}
 .fcard .fline {
 margin-top:3px;
 font-variant-numeric:var(--tnum)}
+.fcard .fx {
+margin-top:4px;
+font-family:var(--mono);
+font-size:10.5px;
+line-height:1.45;
+color:var(--dim);
+overflow-wrap:anywhere}
 .fcard .xbtn {
 margin-top:6px;
 width:100%}

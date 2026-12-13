@@ -192,6 +192,27 @@
   }
   log('fork-now-eq-net', forkBad === 0 ? 'all ' + farmRows.length : forkBad + ' rows differ');
 
+  // The bracket: each card's printed formula re-adds to the shipped cents.
+  const toC = (s) => Math.round(parseFloat(String(s).replace(/[+,$]/g, '').replace(/\u2212/g, '-')) * 100);
+  let fxBad = 0;
+  for (const r of farmRows) {
+    const f = r[C.farm];
+    const box = document.createElement('div');
+    renderFork(box, r);
+    const nowT = box.querySelector('[data-fx="now"]')?.textContent ?? '';
+    const waitT = box.querySelector('[data-fx="wait"]')?.textContent ?? '';
+    const n = /now = \[(.+?) \u2212 (.+?)\] \u2212 (.+?) = (.+)$/.exec(nowT);
+    const w = /wait = (.+?) \+ \[(\d+)\/(\d+) \u00d7 \((.+?) \u2212 (.+?)\)\] = (.+?) \+ \[(.+?)\] = (.+)$/.exec(waitT);
+    const weekC = Math.round((cen(f.gross) - cen(f.carry)) * 7 / f.hold);
+    const okN = !!n && toC(n[1]) === cen(f.gross) && toC(n[2]) === cen(f.gas) && toC(n[3]) === cen(f.carry) &&
+      toC(n[4]) === cen(f.gross) - cen(f.gas) - cen(f.carry) && toC(n[4]) === cen(f.net);
+    const okW = !!w && Number(w[2]) === 7 && Number(w[3]) === f.hold && toC(w[4]) === cen(f.gross) &&
+      toC(w[5]) === cen(f.carry) && toC(w[6]) === cen(f.net) && toC(w[7]) === weekC && toC(w[8]) === cen(f.net) + weekC &&
+      toC(w[8]) === toC(n?.[4]) + weekC;
+    if (!okN || !okW) { fxBad++; log('fork-bracket-row', r[C.rank], JSON.stringify(nowT), JSON.stringify(waitT)); }
+  }
+  log('fork-bracket', fxBad === 0 ? 'all ' + farmRows.length : fxBad + ' rows differ');
+
   // Pick deletion: keeping a branch removes the other card from the DOM, not just from view.
   if (farmRows[0]) {
     peekAt(farmRows[0]);
